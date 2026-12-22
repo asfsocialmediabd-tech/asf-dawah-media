@@ -32,7 +32,7 @@ function open() {
     watch('recent', F.query(col('tasks'), F.where('month', '>=', Core.addMonths(thisMonth(), -2))), tasks('recent'));
     watch('production', F.query(col('tasks'), F.where('isPipeline', '==', true)), tasks('production'));
     watch('mine', F.query(col('tasks'), F.where('uid', '==', S.me.id)), tasks('mine'));
-    if (S.isManager) { watch('trash', F.query(col('trash'), F.orderBy('at', 'desc'), F.limit(100)), l => S.trash = l); watch('log', F.query(col('activity'), F.orderBy('at', 'desc'), F.limit(100)), l => S.log = l); }
+    if (S.can('data')) { watch('trash', F.query(col('trash'), F.orderBy('at', 'desc'), F.limit(100)), l => S.trash = l); watch('log', F.query(col('activity'), F.orderBy('at', 'desc'), F.limit(100)), l => S.log = l); }
     else watch('trash', F.query(col('trash'), F.where('by', '==', S.me.id)), l => S.trash = l.sort((a, b) => b.at.localeCompare(a.at)));
   } else {
     watch('profiles', col('publicProfiles'), l => S.profiles = l);
@@ -48,7 +48,7 @@ A.onAuthStateChanged(auth, user => {
     if (!d.exists() && d.metadata.fromCache) return;
     S.me = d.exists() ? {...d.data(), id: d.id} : null;
     S.auth = !S.me ? 'new' : S.me.approved || S.me.role === 'superadmin' ? 'in' : 'pending';
-    const now = S.auth + S.me?.role; if (now !== was) { was = now; open(); }
+    const now = S.auth + S.me?.role + S.can('data'); if (now !== was) { was = now; open(); }
     S.changed();
   }, () => { S.auth = 'pending'; open(); S.changed(); });
 });
@@ -57,19 +57,19 @@ A.onAuthStateChanged(auth, user => {
 // name, role, bio and photo, plus the month's totals.
 let timer;
 S.on(() => {
-  if (!S.isManager || !['users', 'recent', 'production'].every(k => S.loaded[k])) return;
+  if (!S.isStaff || !['users', 'recent', 'production'].every(k => S.loaded[k])) return;
   clearTimeout(timer); timer = setTimeout(share, 4000);
 });
 let sent = {}, seen;
 async function share() {
-  if (!S.isManager) return;
+  if (!S.isStaff) return;
   if (!seen) { seen = {}; const [p, s] = await Promise.all([F.getDocs(col('publicProfiles')), F.getDocs(F.query(col('publicStats'), F.orderBy('month', 'desc'), F.limit(3)))]); p.forEach(d => seen['p' + d.id] = JSON.stringify(sort(d.data()))); s.forEach(d => seen['s' + d.id] = JSON.stringify(sort(d.data()))); }
   const b = F.writeBatch(db); let n = 0; sent = {...seen};
   const put = (k, name, id, data) => { const j = JSON.stringify(sort(data)); if (sent[k] !== j) { sent[k] = j; b.set(ref(name, id), data); n++; } };
   const people = S.people, ids = new Set(people.map(u => 'p' + u.id));
   for (const u of people) put('p' + u.id, 'publicProfiles', u.id, {name: u.name || '', designation: u.designation || '', bio: u.bio || '', photo: u.photo || '', sortOrder: u.sortOrder || 999});
   for (const k of Object.keys(sent)) if (k[0] === 'p' && !ids.has(k)) { b.delete(ref('publicProfiles', k.slice(1))); delete sent[k]; n++; }
-  for (const i of [0, -1]) { const m = Core.addMonths(thisMonth(), i); put('s' + m, 'publicStats', m, {month: m, ...S.month(m)}); }
+  for (const i of [0, -1]) { const m = Core.addMonths(thisMonth(), i); put('s' + m, 'publicStats', m, {month: m, ...S.month(m), ...(i === 0 && S.settings.homeShow.pending ? {open: Object.fromEntries(people.map(u => [u.id, openOf(u.id)]))} : {})}); }
   if (n) try { await b.commit(); seen = sent; } catch (e) { console.warn('public copy', e.code); seen = null; }
 }
 const sort = o => o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map(k => [k, sort(o[k])])) : o;

@@ -8,7 +8,12 @@ service cloud.firestore {
     function me() { return get(mePath()).data; }
     function member() { return signedIn() && exists(mePath()) && (me().get('approved', false) == true || me().get('role', '') == 'superadmin'); }
     function superAdmin() { return member() && me().get('role', '') == 'superadmin'; }
-    function manager() { return member() && me().get('role', '') in ['superadmin', 'director']; }
+    // What a role may do is set by the super admin in the dashboard; until then these are used.
+    function role() { return me().get('role', 'member'); }
+    function first() { return {'director': ['prod', 'approve', 'publish', 'others', 'lists', 'site', 'data'], 'producer': ['prod', 'publish'], 'content': ['site', 'publish']}; }
+    function granted() { return site().get('roles', {}).get(role(), {}).get('can', first().get(role(), [])); }
+    function can(p) { return member() && (role() == 'superadmin' || p in granted()); }
+    function staff() { return member() && (role() == 'superadmin' || granted().size() > 0); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function site() { return get(/databases/$(database)/documents/config/siteSettings).data; }
 
@@ -20,7 +25,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'designation', 'bio', 'email', 'photo', 'role', 'approved', 'sortOrder', 'createdAt']);
       allow update: if (signedIn() && request.auth.uid == uid && changed().hasOnly(['name', 'designation', 'bio', 'photo', 'aliases']))
         || superAdmin()
-        || (manager() && resource.data.get('role', 'member') != 'superadmin' && !changed().hasAny(['role', 'email']));
+        || (can('others') && resource.data.get('role', 'member') != 'superadmin' && changed().hasOnly(['name', 'designation', 'bio', 'photo', 'aliases']));
       allow delete: if superAdmin() && request.auth.uid != uid;
     }
 
@@ -42,34 +47,46 @@ service cloud.firestore {
           && !(k in resource.data.get('comments', {}))
           && request.resource.data.comments[k].uid == request.auth.uid && request.resource.data.comments[k].text.size() <= 1000;
       }
-      function approver(step) { return site().get('approvers', {}).get(step, '') == request.auth.uid; }
+      function approver(step) { let a = site().get('approvers', {}).get(step, ''); return a == request.auth.uid || (a == '' && can('approve')); }
       function approval() {
         return resource.data.get('isPipeline', false) == true && resource.data.get('publishDate', '') == '' && (
           (approver('first') && changed().hasOnly(['coordApproved', 'approvals']))
           || (approver('final') && changed().hasOnly(['coordApproved', 'finalApproved', 'readyDate', 'status', 'approvals']) && request.resource.data.status in ['Ready', 'Ongoing']));
       }
       function publishing() {
-        return resource.data.get('publishUid', '') == request.auth.uid && resource.data.get('readyDate', '') != ''
+        return (resource.data.get('publishUid', '') == request.auth.uid || can('publish')) && resource.data.get('readyDate', '') != ''
           && changed().hasOnly(['publishDate', 'publishLink', 'status']) && request.resource.data.status in ['Completed', 'Ready'];
       }
       allow read: if member();
-      allow create: if manager() || (member() && ownWork(request.resource.data));
-      allow update: if manager() || (member() && ((ownWork(resource.data) && ownWork(request.resource.data)) || ownStage() || ownComment() || approval() || publishing()));
-      allow delete: if manager() || (member() && ownWork(resource.data));
+      function pipe(d) { return d.get('isPipeline', false) == true; }
+      // arranging a production; approving and publishing need their own permission
+      function arranging() {
+        return pipe(resource.data) && pipe(request.resource.data) && can('prod')
+          && (!changed().hasAny(['coordApproved', 'finalApproved', 'readyDate', 'approvals']) || can('approve'))
+          && (!changed().hasAny(['publishDate', 'status']) || can('approve') || can('publish'));
+      }
+      allow create: if member() && (ownWork(request.resource.data) || (pipe(request.resource.data) ? can('prod') : can('others')));
+      allow update: if member() && ((ownWork(resource.data) && ownWork(request.resource.data)) || arranging() || ownStage() || ownComment() || approval() || publishing()
+        || (!pipe(resource.data) && !pipe(request.resource.data) && can('others')));
+      allow delete: if member() && (ownWork(resource.data) || (pipe(resource.data) ? can('prod') : can('others')));
     }
 
     match /memberPortfolio/{id} {
       allow read: if true;
-      allow create: if manager() || (member() && request.resource.data.uid == request.auth.uid);
-      allow update: if manager() || (member() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid);
-      allow delete: if manager() || (member() && resource.data.uid == request.auth.uid);
+      allow create: if can('others') || (member() && request.resource.data.uid == request.auth.uid);
+      allow update: if can('others') || (member() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid);
+      allow delete: if can('others') || (member() && resource.data.uid == request.auth.uid);
     }
-    match /portfolio/{id} { allow read: if true; allow write: if manager(); }
-    match /meetings/{id} { allow read: if member(); allow write: if manager(); }
+    match /portfolio/{id} { allow read: if true; allow write: if can('site'); }
+    match /meetings/{id} { allow read: if member(); allow write: if can('others'); }
     match /config/{id} {
       allow read: if true;
-      // who approves, and the Google button, are for the super admin only
-      allow write: if superAdmin() || (manager() && !(resource != null && (request.resource == null || changed().hasAny(['approvers', 'googleLogin']))) && !(resource == null && request.resource.data.keys().hasAny(['approvers', 'googleLogin'])));
+      // roles, approvers and sign-in belong to the super admin; the rest follows the permissions
+      function guarded() { return ['approvers', 'googleLogin', 'signupOff', 'jobs', 'roles']; }
+      function listKeys() { return ['portfolioCategories', 'platforms', 'sheetColumns', 'prodTemplates']; }
+      allow create, delete: if superAdmin();
+      allow update: if superAdmin() || (!changed().hasAny(guarded()) && (
+        (can('lists') && changed().hasOnly(listKeys())) || (can('site') && (!changed().hasAny(listKeys()) || can('lists')))));
     }
     match /messages/{id} {
       allow read: if member() && (resource.data.recipientUid in ['ALL', request.auth.uid] || resource.data.senderUid == request.auth.uid);
@@ -78,16 +95,16 @@ service cloud.firestore {
     }
 
     // ---- new, used by the new site only
-    match /publicProfiles/{uid} { allow read: if true; allow write: if manager(); }
-    match /publicStats/{month} { allow read: if true; allow write: if manager(); }
+    match /publicProfiles/{uid} { allow read: if true; allow write: if staff(); }
+    match /publicStats/{month} { allow read: if true; allow write: if staff(); }
     match /trash/{id} {
-      allow read: if manager() || (member() && resource.data.by == request.auth.uid);
+      allow read: if can('data') || (member() && resource.data.by == request.auth.uid);
       allow create: if member() && request.resource.data.by == request.auth.uid && request.resource.data.col in ['tasks', 'portfolio', 'memberPortfolio'];
-      allow delete: if manager() || (member() && resource.data.by == request.auth.uid);
+      allow delete: if can('data') || (member() && resource.data.by == request.auth.uid);
     }
     match /activity/{id} {
-      allow read: if manager();
-      allow create: if manager() && request.resource.data.uid == request.auth.uid;
+      allow read: if can('data');
+      allow create: if staff() && request.resource.data.uid == request.auth.uid;
     }
   }
 }

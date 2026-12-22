@@ -36,3 +36,20 @@ test('only real YouTube links are accepted for portfolios', () => {
   assert.equal(C.link('javascript:alert(1)'), '');
 });
 test('dates', () => { assert.equal(C.addDays('2026-12-31', 1), '2027-01-01'); assert.equal(C.addMonths('2026-01', -1), '2025-12'); assert.equal(C.day('2026-12-05'), '৫ ডিসেম্বর'); });
+test('the next part of a series is suggested', () => {
+  assert.equal(C.nextTitle('এক মিনিটে আদব: পর্ব ৮'), 'এক মিনিটে আদব: পর্ব ৯'); assert.equal(C.nextTitle('Part 09'), 'Part 10'); assert.equal(C.nextTitle('মায়ের দোয়া'), '');
+});
+test('the category is guessed from earlier work, never invented', () => {
+  const rows = [{title: 'জুমার বয়ান কাট', cat: 'লেকচার'}, {title: 'ঈদ ফটোকার্ড', cat: 'গ্রাফিক ডিজাইন'}];
+  assert.equal(C.guess('জুমার বয়ান কাট', rows, cats).cat, 'লেকচার'); assert.ok(cats.includes(C.guess('xyz', [], cats).cat));
+});
+test('moving a card forward and back again keeps the stages in step', () => {
+  const t = proj(), ks = C.stages(t, users), up = C.move(t, users, 'Thumbnail/Poster', 'a', '2026-12-02');
+  assert.equal(up['stageDone.' + ks[0].k].at, '2026-12-02'); assert.equal(C.move(t, users, 'nowhere', 'a', '2026-12-02'), null);
+  const back = C.move({...t, stageDone: {[ks[0].k]: up['stageDone.' + ks[0].k]}}, users, 'Editing', 'a', '2026-12-03');
+  assert.equal(back['stageDone.' + ks[0].k], null);
+  assert.equal(C.move(t, users, 'published', 'a', '2026-12-04').publishDate, '2026-12-04');
+});
+test('an ordinary member has no extra powers, and a role can be switched off', () => {
+  assert.deepEqual(C.settings().roles.member.can, []); assert.deepEqual(C.settings().roles.producer.can, ['prod', 'publish']); assert.equal(C.settings({roles: {content: {off: true}}}).roles.content, undefined);
+});

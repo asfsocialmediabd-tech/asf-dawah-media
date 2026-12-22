@@ -11,8 +11,8 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
     const own = {uid: 'ali', title: 'কাজ', status: 'Completed', isPipeline: false, month: '2026-12'};
     await env.withSecurityRulesDisabled(async c => {
       const d = c.firestore(), put = (p, x) => setDoc(doc(d, p), x);
-      for (const [id, role, approved] of [['boss', 'superadmin', true], ['dir', 'director', true], ['ali', 'member', true], ['bel', 'member', true], ['new', 'member', false], ['ok1', 'member', true]]) await put('users/' + id, {name: id, role, approved, email: id + '@x.com'});
-      await put('tasks/own', own); await put('config/siteSettings', {title: 'x', approvers: {first: 'ok1', final: 'ok1'}});
+      for (const [id, role, approved] of [['boss', 'superadmin', true], ['dir', 'director', true], ['ali', 'member', true], ['bel', 'member', true], ['new', 'member', false], ['ok1', 'member', true], ['pro', 'producer', true], ['con', 'content', true], ['lead', 'r1', true]]) await put('users/' + id, {name: id, role, approved, email: id + '@x.com'});
+      await put('tasks/own', own); await put('config/siteSettings', {title: 'x', approvers: {first: 'ok1', final: 'ok1'}, roles: {r1: {name: 'লিড', can: ['others']}}});
       await put('tasks/prod', {uid: 'dir', isPipeline: true, status: 'Ongoing', publishDate: '', readyDate: '', crewUids: ['ali', 'bel'], stages: {a: {uids: ['ali']}, b: {uids: ['bel']}}, stageDone: {}, publishUid: 'bel'});
       await put('tasks/oldprod', {uid: 'dir', isPipeline: true, status: 'Ongoing', crewUids: ['ali']});
       await put('tasks/ready', {uid: 'dir', isPipeline: true, status: 'Ready', readyDate: '2026-12-01', publishDate: '', crewUids: ['ali'], publishUid: 'bel'});
@@ -51,9 +51,17 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       await (final ? no : yes)(updateDoc(doc(ali, 'tasks/oldprod'), {status: 'Completed'})); await no(deleteDoc(doc(ali, T)));
     });
     await t.test('admins', async () => {
-      await yes(updateDoc(doc(dir, T), {title: 'x'})); await yes(updateDoc(doc(dir, 'users/new'), {approved: true})); await no(updateDoc(doc(dir, 'users/new'), {role: 'director'})); await no(updateDoc(doc(dir, 'users/dir'), {role: 'superadmin'})); await no(updateDoc(doc(dir, 'users/boss'), {approved: false}));
+      await yes(updateDoc(doc(dir, T), {title: 'x'})); await no(updateDoc(doc(dir, 'users/new'), {approved: true})); await yes(updateDoc(doc(boss, 'users/new'), {approved: true})); await no(updateDoc(doc(dir, 'users/new'), {role: 'director'})); await no(updateDoc(doc(dir, 'users/dir'), {role: 'superadmin'})); await no(updateDoc(doc(dir, 'users/boss'), {approved: false}));
       await yes(updateDoc(doc(dir, 'config/siteSettings'), {title: 'z'})); await no(updateDoc(doc(dir, 'config/siteSettings'), {approvers: {first: 'dir'}})); await yes(updateDoc(doc(boss, 'config/siteSettings'), {approvers: {first: 'dir', final: ''}})); await yes(updateDoc(doc(boss, 'users/ali'), {role: 'director'}));
       await yes(setDoc(doc(dir, 'publicProfiles/ali'), {name: 'x'})); await yes(setDoc(doc(dir, 'activity/1'), {uid: 'dir', text: 'x'})); await no(deleteDoc(doc(boss, 'activity/1'))); await yes(getDocs(collection(dir, 'trash')));
+    });
+    await t.test('other roles', async () => {
+      const pro = as('pro'), con = as('con'), lead = as('lead'), P = {uid: 'pro', isPipeline: true, status: 'Ongoing', publishDate: '', readyDate: '', crewUids: ['bel'], stages: {a: {uids: ['bel']}}, stageDone: {}};
+      await yes(setDoc(doc(pro, 'tasks/np'), P)); await yes(updateDoc(doc(pro, 'tasks/np'), {title: 'নতুন', 'stageDone.a': {at: '2026-12-02', by: 'pro'}})); await no(updateDoc(doc(pro, 'tasks/np'), {finalApproved: true})); await no(updateDoc(doc(pro, 'tasks/np'), {isPipeline: false}));
+      await no(updateDoc(doc(pro, 'config/siteSettings'), {title: 'x'})); await no(updateDoc(doc(pro, 'tasks/own'), {title: 'x'})); await no(updateDoc(doc(pro, 'users/new'), {approved: false})); await yes(updateDoc(doc(pro, 'tasks/ready'), {publishDate: '', status: 'Ready'}));
+      await yes(updateDoc(doc(con, 'config/siteSettings'), {title: 'নতুন', texts: {a: 'b'}})); await no(updateDoc(doc(con, 'config/siteSettings'), {platforms: ['x']})); await no(updateDoc(doc(con, 'config/siteSettings'), {roles: {content: {can: ['prod']}}})); await no(setDoc(doc(con, 'tasks/cp'), {...P, uid: 'con'})); await yes(setDoc(doc(con, 'portfolio/w'), {title: 'x'}));
+      await yes(updateDoc(doc(lead, 'tasks/own'), {category: 'শর্টস'})); await no(updateDoc(doc(lead, T), {title: 'x'})); await no(updateDoc(doc(lead, 'users/lead'), {role: 'superadmin'})); await no(updateDoc(doc(dir, 'config/siteSettings'), {roles: {}}));
+      await yes(updateDoc(doc(boss, 'config/siteSettings'), {roles: {r1: {name: 'লিড', can: []}}})); await no(updateDoc(doc(lead, 'tasks/own'), {category: 'x'}));
     });
     await env.cleanup();
   });

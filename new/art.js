@@ -23,14 +23,21 @@ function art(name) {
   return `<svg class="art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SCENES[name](sky)}</svg>`;
 }
 // Home page picture: a riverside mosque before dawn, with a camera on the bank.
-function heroArt() {
-  const id = 'h' + ++artId;
+const HERO = {
+  dawn: {n: 'ভোর', sky: ['#06282f', '#17635f', '#f0b368'], sea: ['#e2a662', '#2c7770', '#07302f'], hill: ['#7b8f78', '#3d6d62'], b: '#0c3a36', glow: '#ffd48a', star: 1, moon: 1},
+  day: {n: 'দিন', sky: ['#0d5a73', '#3f9aa6', '#f7e6b8'], sea: ['#d9e3c0', '#3d9a97', '#0b4a50'], hill: ['#8fb79a', '#4f8f74'], b: '#13564a', glow: '#fff3c4', star: 0, moon: 0},
+  dusk: {n: 'সন্ধ্যা', sky: ['#1d1a3f', '#7a3f5e', '#f79a4e'], sea: ['#e88f55', '#6b4460', '#171636'], hill: ['#8a5a62', '#4e3a55'], b: '#241d40', glow: '#ffb56b', star: .6, moon: 1},
+  night: {n: 'রাত', sky: ['#050d22', '#0d2a49', '#2b6a78'], sea: ['#4f8f98', '#123a55', '#050f22'], hill: ['#28506a', '#173650'], b: '#071a30', glow: '#9ed4f0', star: 1, moon: 1}
+};
+const birds = (x, y, s) => `<g class="fly"><g transform="translate(${x} ${y}) scale(${s})" fill="none" stroke="#04191a" stroke-width="3" stroke-linecap="round" opacity=".7">${[[0, 0], [34, 14], [66, 4], [28, -18], [98, 20]].map(([a, b], i) => `<path class="flap" style="animation-delay:${-i * .23}s" d="M${a - 11} ${b - 4}q6-7 11 2 5-9 11-2"/>`).join('')}</g></g>`;
+function heroArt(scene) {
+  const id = 'h' + ++artId, h = new Date().getHours(), q = HERO[scene === 'auto' ? (h < 5 || h > 19 ? 'night' : h < 8 ? 'dawn' : h < 16 ? 'day' : 'dusk') : scene] || HERO.dawn;
   const mosque = c => `${tower(1010, 560, 330, 26, c)}${tower(1430, 560, 300, 26, c)}${dome(1220, 428, 106, c)}${dome(1096, 470, 44, c)}${dome(1344, 470, 44, c)}<path fill="${c}" d="M1040 426h360v146h-360z"/>`;
-  return `<svg viewBox="${innerWidth <= 680 ? '950 -330 560 1090' : '0 0 1600 900'}" preserveAspectRatio="${innerWidth <= 680 ? 'xMidYMax' : 'xMaxYMax'} slice" aria-hidden="true"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="#06282f"/><stop offset=".42" stop-color="#17635f"/><stop offset=".66" stop-color="#f0b368"/></linearGradient><linearGradient id="${id}w" x2="0" y2="1"><stop stop-color="#e2a662"/><stop offset=".3" stop-color="#2c7770"/><stop offset="1" stop-color="#07302f"/></linearGradient></defs>
-<path fill="#06282f" d="M0-900h1600V1H0z"/><rect width="1600" height="900" fill="url(#${id})"/><g class="ly1">${stars(70, 1600, 260)}</g><path class="ly1" fill="#ffedbd" d="M860 96a52 52 0 1 0 44 82 43 43 0 1 1-44-82z"/>
-<circle cx="1220" cy="500" r="210" fill="#ffd48a" opacity=".35"/><circle cx="1220" cy="500" r="150" fill="#ffe3a8" opacity=".5"/>
-<g class="ly2"><path fill="#7b8f78" d="M0 530q200-60 420-26t420-24 420 22 340-20v110H0z"/><path fill="#3d6d62" d="M0 556q260-40 520-12t560-10 520 6v50H0z"/>
-${mosque('#0c3a36')}<path fill="#ffd888" d="M1188 572v-62q32-50 64 0v62zM1076 556v-38q14-20 28 0v38zM1128 556v-38q14-20 28 0v38zM1284 556v-38q14-20 28 0v38zM1336 556v-38q14-20 28 0v38z"/><path fill="none" stroke="#1d5a51" stroke-width="5" d="M1174 572v-64q46-74 92 0v64"/>
+  return `<svg viewBox="${innerWidth <= 680 ? '950 -330 560 1090' : '0 0 1600 900'}" preserveAspectRatio="${innerWidth <= 680 ? 'xMidYMax' : 'xMaxYMax'} slice" aria-hidden="true"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${q.sky[0]}"/><stop offset=".42" stop-color="${q.sky[1]}"/><stop offset=".66" stop-color="${q.sky[2]}"/></linearGradient><linearGradient id="${id}w" x2="0" y2="1"><stop stop-color="${q.sea[0]}"/><stop offset=".3" stop-color="${q.sea[1]}"/><stop offset="1" stop-color="${q.sea[2]}"/></linearGradient></defs>
+<path fill="${q.sky[0]}" d="M0-900h1600V1H0z"/><rect width="1600" height="900" fill="url(#${id})"/>${q.star ? `<g class="ly1" opacity="${q.star}">${stars(70, 1600, 260)}</g>` : ""}${birds(1010, 190, 1)}${birds(700, 300, .7)}<path ${q.moon ? "" : "display='none'"} class="ly1" fill="#ffedbd" d="M860 96a52 52 0 1 0 44 82 43 43 0 1 1-44-82z"/>
+<circle cx="1220" cy="500" r="210" fill="${q.glow}" opacity=".35"/><circle cx="1220" cy="500" r="150" fill="${q.glow}" opacity=".5"/>
+<g class="ly2"><path fill="${q.hill[0]}" d="M0 530q200-60 420-26t420-24 420 22 340-20v110H0z"/><path fill="${q.hill[1]}" d="M0 556q260-40 520-12t560-10 520 6v50H0z"/>
+${mosque(q.b)}<path fill="#ffd888" d="M1188 572v-62q32-50 64 0v62zM1076 556v-38q14-20 28 0v38zM1128 556v-38q14-20 28 0v38zM1284 556v-38q14-20 28 0v38zM1336 556v-38q14-20 28 0v38z"/><path fill="none" stroke="#1d5a51" stroke-width="5" d="M1174 572v-64q46-74 92 0v64"/>
 ${palm(938, 584, 190, '#0a302d')}${palm(976, 584, 130, '#0a302d')}${palm(1500, 584, 210, '#0a302d')}${palm(1548, 584, 150, '#0a302d')}
 <path fill="#0a302d" d="M860 572q180-14 360-6t380-6v36H860z"/></g><path fill="url(#${id}w)" d="M0 590h1600v310H0z"/>
 <g opacity=".28" transform="matrix(1 0 0 -.42 0 836)">${mosque('#04201f')}</g>

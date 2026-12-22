@@ -29,13 +29,15 @@ const Core = (() => {
     {n: 'ছোট ভিডিও', cat: 'শর্টস', s: [['Editing', 2], ['Thumbnail/Poster', 2]]}
   ].map(t => ({...t, s: t.s.map(([col, d]) => ({col, d}))}));
 
+  const HOME = ['month', 'people', 'works', 'channels'], JOBS = ['ভিডিও এডিটর', 'গ্রাফিক ডিজাইনার', 'সোশ্যাল মিডিয়া এক্সিকিউটিভ', 'ক্যামেরা', 'স্ক্রিপ্ট রাইটার', 'অন্যান্য'];
   const settings = (raw = {}) => ({
-    heroLine1: 'আস-সুন্নাহ ফাউন্ডেশন', heroLine2: 'দাওয়াহ মিডিয়া', heroDesc: '', notice: '', planTargetCount: 50, ...raw,
+    planTargetCount: 50, ...raw,
     platforms: raw.platforms?.length ? raw.platforms.map(platform) : PLATFORMS,
     portfolioCategories: [...new Set([...(raw.portfolioCategories?.length ? raw.portfolioCategories : CATEGORIES).map(cleanCat), 'অন্যান্য'])],
     sheetColumns: raw.sheetColumns?.length ? raw.sheetColumns : COLUMNS,
     prodTemplates: raw.prodTemplates?.length ? raw.prodTemplates : TEMPLATES,
-    approvers: {first: '', final: '', ...raw.approvers}, homeShow: {month: true, works: true, team: true, ...raw.homeShow}
+    approvers: {first: '', final: '', ...raw.approvers}, homeShow: {month: true, people: true, pending: true, works: true, channels: true, credit: true, ...raw.homeShow},
+    homeOrder: [...new Set([...(raw.homeOrder || []).filter(k => HOME.includes(k)), ...HOME])], menuHide: raw.menuHide || [], menuLinks: raw.menuLinks || [], jobs: raw.jobs?.length ? raw.jobs : JOBS, heroScene: raw.heroScene || 'dawn', roles: roles(raw.roles), texts: raw.texts || {}
   });
   const platform = p => String(p || '').replace(/Facebook:\s*Ahmadullah/gi, 'Ahmadullah (FB)').replace(/YouTube:\s*Ahmadullah/gi, 'Ahmadullah (YT)').replace(/Facebook:\s*As-Sunnah Foundation/gi, 'As-Sunnah Foundation (FB)').replace(/YouTube:\s*As-Sunnah Foundation/gi, 'As-Sunnah Foundation (YT)');
   const cleanTitle = t => String(t || '').replace(/^\[.*?\]\s*/, '').replace(/\s*\(শুটিং:.*?\)\s*$/, '').trim();
@@ -140,12 +142,85 @@ const Core = (() => {
     return out;
   }
   // "জুমার বয়ান কাট x3" or "ফটোকার্ড ৫টি", one per line.
+  // A word at either end sets the day or says it is still going on: "গতকাল পোস্টার ২টি", "রিলস এডিট চলছে".
   const parseLines = text => String(text).split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const x = {}, cut = (re, f) => { const s = l.replace(re, ' ').trim(); if (s && s !== l) { l = s; f(); } };
+    cut(/^(গতকাল|গতকালের)\s+|\s+গতকাল$/, () => x.ago = 1); cut(/^(আজ|আজকে)\s+|\s+(আজ|আজকে)$/, () => x.ago = 0); cut(/\s+(চলছে|চলমান)$/, () => x.open = true);
     const m = en(l).match(/^(.*?\S)\s*(?:[x×*]\s*(\d{1,3})|[,\s]\s*(\d{1,3})\s*(?:টি|টা))$/i);
-    return m ? {title: l.slice(0, m[1].length).replace(/[,،]\s*$/, ''), qty: Math.max(1, +(m[2] || m[3]))} : {title: l, qty: 1};
+    return m ? {title: l.slice(0, m[1].length).replace(/[,،]\s*$/, ''), qty: Math.max(1, +(m[2] || m[3])), ...x} : {title: l, qty: 1, ...x};
   });
+  // "পর্ব ৮" becomes "পর্ব ৯"; anything that is not a numbered series gives ''.
+  const nextTitle = t => { const m = String(t || '').match(/^(.*(?:পর্ব|part|ep|episode|[-–#])\s*[-:]?\s*)([০-৯]+|\d+)$/i); if (!m) return ''; const n = String(+en(m[2]) + 1).padStart(m[2].length, '0'); return m[1] + (/\d/.test(m[2]) ? n : bn(n)); };
+  const words = s => en(cleanTitle(s)).toLowerCase().split(/[\s,:;|()\-–/]+/).filter(w => w.length > 1 && !/^\d+$/.test(w));
+  // Which category a new title most likely belongs to: the same or a similar earlier title first, then words in the
+  // title itself, then what this person does most. Returns {cat, row}; row is the earlier work it was learned from.
+  function guess(title, rows, cats) {
+    const w = words(title), n = {}; let best, score = 0;
+    rows.forEach(r => n[r.cat] = (n[r.cat] || 0) + 1);
+    if (w.length) for (const r of rows) { const v = words(r.title), hit = w.filter(x => v.includes(x)).length, k = hit / Math.max(w.length, v.length) + (r.title === title ? 1 : 0); if (hit && k > score) { score = k; best = r; } }
+    if (best && score >= .5 && cats.includes(best.cat)) return {cat: best.cat, row: best};
+    // the last word names the thing itself in Bangla ("জুমার পোস্টার" is a poster), so it is tried first
+    const named = x => cats.find(c => c !== 'অন্যান্য' && (en(x).toLowerCase().includes(cleanCat(c).toLowerCase()) || matches(x, c)));
+    const byWord = w.length && (named(w.at(-1)) || named(title));
+    if (byWord) return {cat: byWord, row: rows.find(r => r.cat === byWord)};
+    if (best && score >= .25 && cats.includes(best.cat)) return {cat: best.cat, row: best};
+    const top = Object.keys(n).filter(c => cats.includes(c)).sort((a, b) => n[b] - n[a])[0];
+    return {cat: top || 'অন্যান্য', row: rows.find(r => r.cat === top)};
+  }
+  // Stage dates stretched or squeezed so that the whole production fits between two days.
+  function spread(list, from, due) {
+    const max = Math.max(1, ...list.map(s => s.d || 0)), room = Math.max(0, daysBetween(from, due) - (daysBetween(from, due) > 3 ? 1 : 0));
+    return list.map(s => ({...s, due: addDays(from, Math.round((s.d || 0) / max * room))}));
+  }
+  // What to write when a production is moved to another place on the board. `to` is a stage column, or ok, ready, published.
+  function move(t, users, to, uid, on) {
+    const st = stages(t, users), i = ['ok', 'ready', 'published'].includes(to) ? st.length : st.findIndex(s => s.col === to), up = {};
+    if (i < 0) return null;
+    st.forEach((s, j) => { const has = t.stageDone?.[s.k]; if (j < i && !has) up['stageDone.' + s.k] = {at: phase(t) === 'running' ? on : s.done || on, by: uid}; if (j >= i && has) up['stageDone.' + s.k] = null; });
+    const put = (k, v) => { if ((t[k] ?? (typeof v === 'boolean' ? false : '')) !== v) up[k] = v; };
+    const past = to === 'ready' || to === 'published';
+    if (past || t.coordApproved) put('coordApproved', past); if (past || t.finalApproved) put('finalApproved', past);
+    put('readyDate', past ? t.readyDate || on : ''); put('publishDate', to === 'published' ? t.publishDate || on : ''); if (past || phase(t) !== 'running') put('status', {ready: 'Ready', published: 'Completed'}[to] || 'Ongoing');
+    return up;
+  }
+
+  // ---- who may do what. The super admin may do everything; other roles can be renamed, changed and added in the panel.
+  const PERMS = [['prod', 'প্রোডাকশন যোগ করা ও ভাগ করে দেওয়া'], ['approve', 'কাজ অনুমোদন দেওয়া'], ['publish', 'পাবলিশ হয়েছে বলে তোলা'], ['others', 'অন্যের কাজ ও প্রোফাইল ঠিক করা'], ['lists', 'কাজের ধাপ, ধরন ও প্ল্যাটফর্ম সাজানো'], ['site', 'ওয়েবসাইটের লেখা ও ছবি বদলানো'], ['data', 'ট্র্যাশ, ইতিহাস ও ব্যাকআপ']];
+  const ROLES = {
+    member: {name: 'সদস্য', note: 'নিজের কাজ যোগ করেন, নিজের অংশ শেষ করেন', can: []},
+    producer: {name: 'প্রোডাকশন ম্যানেজার', note: 'প্রোডাকশনে কাজ যোগ করে সবাইকে ভাগ করে দেন', can: ['prod', 'publish']},
+    content: {name: 'কনটেন্ট ম্যানেজার', note: 'হোম পেজের কাজ ও লেখা দেখেন', can: ['site', 'publish']},
+    director: {name: 'অ্যাডমিন', note: 'সদস্য অনুমোদন ও রোল ছাড়া সবকিছু', can: PERMS.map(p => p[0])}
+  };
+  const roles = raw => { const out = {}; for (const k of new Set([...Object.keys(ROLES), ...Object.keys(raw || {})])) { const r = {...ROLES[k], ...raw?.[k]}; if (!r.off) out[k] = {name: r.name || k, note: r.note || '', can: k === 'member' ? raw?.member?.can || [] : r.can || [], own: !ROLES[k]}; } return out; };
+
+  // ---- every sentence an admin can change. [key, where it is, first value]. A key without a dot is also used by the old site.
+  const TEXT = [
+    ['পরিচয়', [['title', 'সাইটের নাম', 'দাওয়াহ মিডিয়া'], ['subtitle', 'নামের নিচের লাইন', 'আস-সুন্নাহ ফাউন্ডেশন']]],
+    ['উপরের মেনু', [['menu.home', 'হোম', 'হোম'], ['menu.works', 'কাজ', 'কাজ'], ['menu.team', 'টিম', 'টিম'], ['menu.login', 'লগইন বোতাম', 'টিম লগইন']]],
+    ['হোম পেজ', [['notice', 'উপরে ঘোষণা (খালি রাখলে দেখাবে না)', ''], ['heroLine1', 'বড় লেখা, প্রথম অংশ', 'আস-সুন্নাহ ফাউন্ডেশন'], ['heroLine2', 'বড় লেখা, দ্বিতীয় অংশ', 'দাওয়াহ মিডিয়া'], ['heroDesc', 'পরিচিতি', ''], ['hero.btn', 'প্রথম বোতাম', 'আমাদের কাজ দেখুন'], ['month.h', 'মাসের কাজের শিরোনাম', 'টিমের সবার করা কাজ'], ['people.h', 'সদস্য তালিকার শিরোনাম', 'কে কতটা করছেন'], ['people.p', 'সদস্য তালিকার বর্ণনা', 'নামে চাপলে তাঁর কাজের পেজ খুলবে।'], ['works.h', 'বাছাই কাজের শিরোনাম', 'আমাদের কাজ'], ['works.all', 'বাছাই কাজের বোতাম', 'সব কাজ দেখুন'], ['chan.h', 'চ্যানেলের শিরোনাম', 'যেখানে আমাদের পাবেন']]],
+    ['টিম পেজ', [['team.h', 'শিরোনাম', 'আমাদের টিম'], ['team.p', 'বর্ণনা', 'প্রত্যেকের নিজের পেজ আছে। নামে চাপলে তাঁর কাজ দেখা যাবে।']]],
+    ['ফুটার', [['addressBn', 'ঠিকানা', ''], ['foot.copy', 'স্বত্ব', '© আস-সুন্নাহ ফাউন্ডেশন'], ['foot.credit', 'Contributor শিরোনাম', 'ওয়েবসাইটটি বানিয়েছেন'], ['creditName', 'Contributor নাম', ''], ['creditRole', 'Contributor পদবি', '']]],
+    ['লগইন', [['login.h', 'লগইন শিরোনাম', 'স্বাগতম'], ['login.p', 'লগইন বর্ণনা', 'আগের ইমেইল ও পাসওয়ার্ড দিয়েই ঢুকতে পারবেন।'], ['signup.h', 'নতুন অ্যাকাউন্ট শিরোনাম', 'নতুন অ্যাকাউন্ট'], ['signup.p', 'নতুন অ্যাকাউন্ট বর্ণনা', 'তথ্য দিলে সুপার অ্যাডমিন অনুমোদন দেবেন, তারপর ভেতরে ঢুকতে পারবেন।'], ['pending.p', 'অনুমোদনের অপেক্ষার লেখা', 'আপনার আবেদন সুপার অ্যাডমিনের কাছে গেছে। অনুমোদন পেলে এই পেজ নিজে থেকেই খুলে যাবে।']]],
+    ['ভেতরের পেজ', [['nav.work', 'মেনু: আমার কাজ', 'আমার কাজ'], ['nav.production', 'মেনু: প্রোডাকশন', 'প্রোডাকশন'], ['nav.add', 'মেনু: কাজ যোগ', 'কাজ যোগ'], ['nav.team', 'মেনু: টিম', 'টিম'], ['nav.report', 'মেনু: রিপোর্ট', 'রিপোর্ট'], ['work.hi', 'সম্ভাষণ', 'আসসালামু আলাইকুম'], ['work.ask', 'কাজ যোগের ঘরের ইঙ্গিত', 'কী কাজ করলেন? এখানে লিখুন']]]
+  ];
+  const TEXTS = Object.fromEntries(TEXT.flatMap(g => g[1].map(([k, , v]) => [k, v])));
+  const text = (s, k) => (k.includes('.') ? s.texts?.[k] : s[k]) ?? TEXTS[k] ?? '';
+
+  // ---- colours. The three of the logo by default; text on a button is always kept readable.
+  const LOOK = {main: '#399747', light: '#8ac440', accent: '#f59120'};
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), toHex = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+  const mix = (a, b, k) => { const x = hex(a), y = hex(b); return toHex(x.map((v, i) => v * (1 - k) + y[i] * k)); };
+  const lum = h => { const [r, g, b] = hex(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const until = (h, to, bg, want) => { for (let i = 0; i <= 20; i++) { const c = mix(h, to, i / 20); if (contrast(c, bg) >= want) return c; } return to; };
+  function look(raw) {
+    const ok = v => /^#[0-9a-f]{6}$/i.test(v || ''), l = {main: ok(raw?.main) ? raw.main : LOOK.main, light: ok(raw?.light) ? raw.light : LOOK.light, accent: ok(raw?.accent) ? raw.accent : LOOK.accent};
+    const btn = until(l.main, '#04130b', '#ffffff', 5.4), deep = until(mix(l.main, '#04160d', .66), '#04130b', '#ffffff', 12);
+    return {'--btn': btn, '--btnh': mix(btn, '#04130b', .22), '--deep': deep, '--mint': until(l.light, '#ffffff', deep, 7), '--gold': l.accent, '--gl': btn, '--gd': until(l.light, '#ffffff', '#07130e', 8), '--lime': l.light, '--gbl': mix(l.light, '#ffffff', .8), '--gbd': mix(l.main, '#07130e', .72)};
+  }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {bn, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, MONTHS, CATEGORIES, COLUMNS, TEMPLATES, settings, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, isDone, month, key, label, stages, stageFields, credits, sum, stats, parseLines, youtube, link};
+  return {bn, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, MONTHS, CATEGORIES, COLUMNS, TEMPLATES, settings, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, isDone, month, key, label, stages, stageFields, credits, sum, stats, parseLines, youtube, link, nextTitle, guess, spread, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;
