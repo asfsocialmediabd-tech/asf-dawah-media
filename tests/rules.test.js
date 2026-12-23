@@ -13,17 +13,20 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       const d = c.firestore(), put = (p, x) => setDoc(doc(d, p), x);
       for (const [id, role, approved] of [['boss', 'superadmin', true], ['dir', 'director', true], ['ali', 'member', true], ['bel', 'member', true], ['new', 'member', false], ['ok1', 'member', true], ['pro', 'producer', true], ['con', 'content', true], ['lead', 'r1', true]]) await put('users/' + id, {name: id, role, approved, email: id + '@x.com'});
       await put('tasks/own', own); await put('config/siteSettings', {title: 'x', approvers: {first: 'ok1', final: 'ok1'}, roles: {r1: {name: 'লিড', can: ['others']}}});
-      await put('tasks/prod', {uid: 'dir', isPipeline: true, status: 'Ongoing', publishDate: '', readyDate: '', crewUids: ['ali', 'bel'], stages: {a: {uids: ['ali']}, b: {uids: ['bel']}}, stageDone: {}, publishUid: 'bel'});
+      await put('tasks/prod', {uid: 'dir', isPipeline: true, status: 'Ongoing', publishDate: '', readyDate: '', crewUids: ['ali', 'bel'], stages: {a: {uids: ['ali']}, b: {uids: ['bel']}}, stageDone: {}, fixes: {f1: {at: '1:20', text: 'x', done: '', uid: 'dir'}, f2: {at: '2:00', text: 'y', done: '', uid: 'dir'}}});
+      await put('gear/g', {name: 'ক্যামেরা'}); await put('bookings/b', {gear: 'g', uid: 'ali', from: '2026-12-01', to: '2026-12-02'}); await put('ideas/i', {uid: 'ali', text: 'x', at: '1', state: 'new'}); await put('notices/n', {to: 'bel', by: 'dir', title: 'x', seen: false}); await put('config/nasheed', {src: 'x'});
       await put('tasks/oldprod', {uid: 'dir', isPipeline: true, status: 'Ongoing', crewUids: ['ali']});
-      await put('tasks/ready', {uid: 'dir', isPipeline: true, status: 'Ready', readyDate: '2026-12-01', publishDate: '', crewUids: ['ali'], publishUid: 'bel'});
+      await put('tasks/ready', {uid: 'dir', isPipeline: true, status: 'Ready', readyDate: '2026-12-01', publishDate: '', crewUids: ['ali'], finalApproved: false});
+      await put('tasks/final', {uid: 'dir', isPipeline: true, status: 'Ready', readyDate: '2026-12-01', publishDate: '', crewUids: ['ali'], coordApproved: true, finalApproved: true});
       await put('messages/m', {senderUid: 'ali', recipientUid: 'bel', text: 'x'}); await put('memberPortfolio/s', {uid: 'ali', title: 'x'});
     });
     const as = (u, x) => env.authenticatedContext(u, {email: u + '@x.com', ...x}).firestore(), out = env.unauthenticatedContext().firestore();
     const ali = as('ali'), bel = as('bel'), dir = as('dir'), boss = as('boss'), nw = as('new'), ap = as('ok1'), T = 'tasks/prod';
     await t.test('visitor', async () => {
-      for (const p of ['config/siteSettings', 'memberPortfolio/s', 'publicProfiles/ali', 'publicStats/2026-12']) await yes(getDoc(doc(out, p)));
+      for (const p of ['config/siteSettings', 'memberPortfolio/s', 'publicProfiles/ali', 'publicStats/2026-12', 'publicWorks/2026-12']) await yes(getDoc(doc(out, p)));
       await (final ? no : yes)(getDoc(doc(out, 'users/ali'))); await (final ? no : yes)(getDocs(collection(out, 'tasks')));
       await no(getDoc(doc(out, 'messages/m'))); await no(setDoc(doc(out, 'tasks/x'), own)); await no(getDocs(collection(out, 'activity')));
+      for (const c of ['gear', 'bookings', 'ideas', 'notices']) await no(getDocs(collection(out, c)));
     });
     await t.test('signing up', async () => {
       const z = as('zed'), me = {name: 'z', role: 'member', approved: false, email: 'zed@x.com'};
@@ -41,14 +44,37 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       const r = writeBatch(ali); r.set(doc(ali, 'tasks/a2'), own); r.delete(doc(ali, 'trash/a2')); await yes(r.commit());
       for (const q of [query(collection(ali, 'tasks'), where('month', '>=', '2026-10')), query(collection(ali, 'tasks'), where('isPipeline', '==', true)), query(collection(ali, 'tasks'), where('uid', '==', 'ali'))]) await yes(getDocs(q));
     });
-    await t.test('production', async () => {
-      await yes(updateDoc(doc(ali, T), {'stageDone.a': {at: '2026-12-02', by: 'ali'}, lastStage: 'a'})); await no(updateDoc(doc(ali, T), {'stageDone.b': {at: '2026-12-02', by: 'ali'}, lastStage: 'b'}));
-      await no(updateDoc(doc(ali, T), {'stageDone.b': {at: '2026-12-02', by: 'ali'}, lastStage: 'a'})); await yes(updateDoc(doc(ali, T), {'stageDone.a': deleteField(), lastStage: 'a'}));
-      await yes(updateDoc(doc(ali, 'tasks/oldprod'), {'stageDone.k1': {at: '2026-12-02', by: 'ali'}, lastStage: 'k1'})); await no(updateDoc(doc(bel, 'tasks/oldprod'), {'stageDone.k1': {at: '2026-12-02', by: 'bel'}, lastStage: 'k1'}));
-      await yes(updateDoc(doc(bel, T), {'comments.c1': {uid: 'bel', text: 'ঠিক আছে'}, lastComment: 'c1'})); await no(updateDoc(doc(ali, T), {'comments.c1': {uid: 'ali', text: 'বদল'}, lastComment: 'c1'})); await no(updateDoc(doc(ali, T), {'comments.c2': {uid: 'bel', text: 'x'}, lastComment: 'c2'}));
-      await no(updateDoc(doc(ali, T), {coordApproved: true})); await yes(updateDoc(doc(ap, T), {coordApproved: true, approvals: {}})); await yes(updateDoc(doc(ap, T), {finalApproved: true, readyDate: '2026-12-03', status: 'Ready'}));
-      await no(updateDoc(doc(ali, 'tasks/ready'), {publishDate: '2026-12-04', status: 'Completed'})); await yes(updateDoc(doc(bel, 'tasks/ready'), {publishDate: '2026-12-04', publishLink: '', status: 'Completed'}));
+    await t.test('production is arranged only by those who may', async () => {
+      const con = as('con');
+      for (const up of [{title: 'x'}, {'stageDone.a': {at: '2026-12-02', by: 'ali'}}, {readyDate: '2026-12-02'}, {coordApproved: true}, {publishDate: '2026-12-04', status: 'Completed'}, {crewUids: ['ali']}]) await no(updateDoc(doc(ali, T), up));
+      await yes(updateDoc(doc(con, T), {title: 'নতুন', 'extra.x1': 'y', dueDate: '2026-12-09', updatedAt: '1'})); await no(updateDoc(doc(con, T), {coordApproved: true})); await no(updateDoc(doc(con, T), {finalApproved: true})); await no(updateDoc(doc(con, T), {isPipeline: false}));
+      await yes(updateDoc(doc(con, T), {readyDate: '2026-12-03', status: 'Ready', updatedAt: '2'}));
+      // the two ticks, by the person named for them
+      await no(updateDoc(doc(bel, T), {coordApproved: true})); await yes(updateDoc(doc(ap, T), {coordApproved: true, approvals: {first: {uid: 'ok1'}}})); await yes(updateDoc(doc(ap, T), {finalApproved: true, approvals: {}})); await no(updateDoc(doc(ap, T), {title: 'z'}));
+      // back to running clears both; then sent back by the approver
+      await yes(updateDoc(doc(con, T), {readyDate: '', coordApproved: false, finalApproved: false, status: 'Ongoing'})); await yes(updateDoc(doc(ap, T), {readyDate: '', coordApproved: false, finalApproved: false, status: 'Ongoing', approvals: {first: {reason: 'x'}}}));
+      // publishing waits for the Final tick
+      await (final ? no : yes)(updateDoc(doc(con, 'tasks/ready'), {publishDate: '2026-12-04', status: 'Completed', updatedAt: '1'})); await no(updateDoc(doc(ali, 'tasks/final'), {publishDate: '2026-12-04', status: 'Completed'})); await yes(updateDoc(doc(con, 'tasks/final'), {publishDate: '2026-12-04', status: 'Completed', updatedAt: '1'})); await yes(updateDoc(doc(con, 'tasks/final'), {publishLink: 'https://x.com', updatedAt: '2'}));
       await (final ? no : yes)(updateDoc(doc(ali, 'tasks/oldprod'), {status: 'Completed'})); await no(deleteDoc(doc(ali, T)));
+    });
+    await t.test('trash and back', async () => {
+      const con = as('con'), was = (await getDoc(doc(con, 'tasks/final'))).data(), b = writeBatch(con); b.set(doc(con, 'trash/final'), {col: 'tasks', title: 'x', by: 'con', at: '2', data: was}); b.delete(doc(con, 'tasks/final')); await yes(b.commit());
+      const c = writeBatch(con); c.set(doc(con, 'tasks/final'), {...was, title: 'অন্য'}); c.delete(doc(con, 'trash/final')); await no(c.commit()); const r = writeBatch(con); r.set(doc(con, 'tasks/final'), was); r.delete(doc(con, 'trash/final')); await yes(r.commit());
+      await no(setDoc(doc(con, 'trash/prod'), {col: 'tasks', title: 'x', by: 'con', at: '2', data: {...was, title: 'বানানো'}}));
+    });
+    await t.test('comments, corrections, shooting plan', async () => {
+      await yes(updateDoc(doc(bel, T), {'comments.c1': {uid: 'bel', text: 'ঠিক আছে'}, lastComment: 'c1'})); await no(updateDoc(doc(ali, T), {'comments.c1': {uid: 'ali', text: 'বদল'}, lastComment: 'c1'})); await no(updateDoc(doc(ali, T), {'comments.c2': {uid: 'bel', text: 'x'}, lastComment: 'c2'}));
+      await yes(updateDoc(doc(ali, T), {'fixes.f1.done': 'ali', lastFix: 'f1'})); await no(updateDoc(doc(ali, T), {'fixes.f1.text': 'z', lastFix: 'f1'})); await no(updateDoc(doc(ali, T), {'fixes.f2.done': 'ali', lastFix: 'f1'})); await no(updateDoc(doc(ali, T), {'fixes.f1': deleteField(), lastFix: 'f1'})); await no(updateDoc(doc(ali, T), {'fixes.f3': {text: 'x', done: ''}, lastFix: 'f3'})); await no(updateDoc(doc(as('lead'), T), {'fixes.f2.done': 'lead', lastFix: 'f2'}));
+      await yes(updateDoc(doc(dir, T), {'fixes.f3': {text: 'x', done: ''}, lastFix: 'f3'}));
+      await yes(updateDoc(doc(ali, T), {'seen.ali': '2026'})); await no(updateDoc(doc(ali, T), {'seen.bel': '2026'}));
+    });
+    await t.test('gear, ideas, notices', async () => {
+      const con = as('con'); await yes(getDocs(collection(ali, 'gear'))); await no(setDoc(doc(ali, 'gear/x'), {name: 'x'})); await yes(setDoc(doc(con, 'gear/x'), {name: 'x'}));
+      const bk = {gear: 'g', uid: 'ali', from: '2026-12-05', to: '2026-12-06'}; await yes(setDoc(doc(ali, 'bookings/b2'), bk)); await no(setDoc(doc(bel, 'bookings/b3'), bk)); await no(setDoc(doc(ali, 'bookings/b4'), {...bk, to: '2026-12-01'})); await no(deleteDoc(doc(bel, 'bookings/b'))); await yes(deleteDoc(doc(ali, 'bookings/b')));
+      await yes(setDoc(doc(bel, 'ideas/j'), {uid: 'bel', text: 'x', at: '1', state: 'new'})); await no(getDoc(doc(bel, 'ideas/i'))); await no(getDocs(collection(con, 'ideas'))); await yes(getDocs(query(collection(bel, 'ideas'), where('uid', '==', 'bel')))); await yes(getDocs(collection(dir, 'ideas'))); await yes(updateDoc(doc(dir, 'ideas/i'), {state: 'liked'})); await no(updateDoc(doc(ali, 'ideas/i'), {state: 'used'}));
+      await yes(getDocs(query(collection(bel, 'notices'), where('to', '==', 'bel')))); await no(getDoc(doc(ali, 'notices/n'))); await yes(updateDoc(doc(bel, 'notices/n'), {seen: true})); await no(updateDoc(doc(bel, 'notices/n'), {title: 'z'})); await yes(setDoc(doc(ali, 'notices/m'), {to: 'bel', by: 'ali', title: 'x', seen: false})); await no(setDoc(doc(ali, 'notices/k'), {to: 'bel', by: 'dir', title: 'x', seen: false}));
+      await yes(getDoc(doc(out, 'config/nasheed'))); await no(setDoc(doc(dir, 'config/nasheed'), {src: 'y'})); await yes(setDoc(doc(boss, 'config/nasheed'), {src: 'y'}));
+      await yes(getDocs(query(collection(con, 'activity'), where('ref', '==', 'prod')))); await no(getDocs(collection(ali, 'activity'))); await yes(setDoc(doc(ali, 'activity/a'), {uid: 'ali'})); await no(setDoc(doc(ali, 'activity/b'), {uid: 'bel'})); await no(setDoc(doc(ali, 'publicWorks/2026-12'), {rows: []})); await yes(setDoc(doc(con, 'publicWorks/2026-12'), {rows: []}));
     });
     await t.test('admins', async () => {
       await yes(updateDoc(doc(dir, T), {title: 'x'})); await no(updateDoc(doc(dir, 'users/new'), {approved: true})); await yes(updateDoc(doc(boss, 'users/new'), {approved: true})); await no(updateDoc(doc(dir, 'users/new'), {role: 'director'})); await no(updateDoc(doc(dir, 'users/dir'), {role: 'superadmin'})); await no(updateDoc(doc(dir, 'users/boss'), {approved: false}));
@@ -58,9 +84,9 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
     await t.test('other roles', async () => {
       const pro = as('pro'), con = as('con'), lead = as('lead'), P = {uid: 'pro', isPipeline: true, status: 'Ongoing', publishDate: '', readyDate: '', crewUids: ['bel'], stages: {a: {uids: ['bel']}}, stageDone: {}};
       await yes(setDoc(doc(pro, 'tasks/np'), P)); await yes(updateDoc(doc(pro, 'tasks/np'), {title: 'নতুন', 'stageDone.a': {at: '2026-12-02', by: 'pro'}})); await no(updateDoc(doc(pro, 'tasks/np'), {finalApproved: true})); await no(updateDoc(doc(pro, 'tasks/np'), {isPipeline: false}));
-      await no(updateDoc(doc(pro, 'config/siteSettings'), {title: 'x'})); await no(updateDoc(doc(pro, 'tasks/own'), {title: 'x'})); await no(updateDoc(doc(pro, 'users/new'), {approved: false})); await yes(updateDoc(doc(pro, 'tasks/ready'), {publishDate: '', status: 'Ready'}));
-      await yes(updateDoc(doc(con, 'config/siteSettings'), {title: 'নতুন', texts: {a: 'b'}})); await no(updateDoc(doc(con, 'config/siteSettings'), {platforms: ['x']})); await no(updateDoc(doc(con, 'config/siteSettings'), {roles: {content: {can: ['prod']}}})); await no(setDoc(doc(con, 'tasks/cp'), {...P, uid: 'con'})); await yes(setDoc(doc(con, 'portfolio/w'), {title: 'x'}));
-      await yes(updateDoc(doc(lead, 'tasks/own'), {category: 'শর্টস'})); await no(updateDoc(doc(lead, T), {title: 'x'})); await no(updateDoc(doc(lead, 'users/lead'), {role: 'superadmin'})); await no(updateDoc(doc(dir, 'config/siteSettings'), {roles: {}}));
+      await no(updateDoc(doc(pro, 'config/siteSettings'), {title: 'x'})); await no(updateDoc(doc(pro, 'tasks/own'), {title: 'x'})); await no(updateDoc(doc(pro, 'users/new'), {approved: false})); await yes(updateDoc(doc(pro, 'tasks/final'), {publishDate: '', status: 'Ready'})); await no(updateDoc(doc(dir, 'config/siteSettings'), {needFinal: false})); await (final ? no : yes)(setDoc(doc(pro, 'tasks/np2'), {...P, status: 'Completed', publishDate: '2026-12-01'}));
+      await yes(updateDoc(doc(con, 'config/siteSettings'), {title: 'নতুন', texts: {a: 'b'}})); await no(updateDoc(doc(con, 'config/siteSettings'), {platforms: ['x']})); await no(updateDoc(doc(con, 'config/siteSettings'), {roles: {content: {can: ['prod']}}})); await yes(setDoc(doc(con, 'tasks/cp'), {...P, uid: 'con'})); await no(setDoc(doc(con, 'tasks/cp2'), {...P, finalApproved: true})); await yes(setDoc(doc(con, 'portfolio/w'), {title: 'x'}));
+      await yes(updateDoc(doc(lead, 'tasks/own'), {category: 'শর্টস'})); await no(updateDoc(doc(lead, T), {title: 'অন্য'})); await no(updateDoc(doc(lead, 'users/lead'), {role: 'superadmin'})); await no(updateDoc(doc(dir, 'config/siteSettings'), {roles: {}}));
       await yes(updateDoc(doc(boss, 'config/siteSettings'), {roles: {r1: {name: 'লিড', can: []}}})); await no(updateDoc(doc(lead, 'tasks/own'), {category: 'x'}));
     });
     await env.cleanup();

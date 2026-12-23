@@ -3,18 +3,33 @@ const test = require('node:test'), assert = require('node:assert'), C = require(
 const users = [{id: 'a', name: 'আলী'}, {id: 'b', name: 'বেলাল'}], cats = C.settings().portfolioCategories;
 const proj = o => ({id: 'p', isPipeline: true, title: 'গল্প', productionType: 'নাটিকা', date: '2026-11-20', month: '2026-11', status: 'Ongoing', quantity: 1, sheetRoles: {Editing: 'আলী', 'Thumbnail/Poster': 'আলী, বেলাল', Script: 'OutSourcing'}, ...o});
 
-test('older production is read from the sheet columns', () => {
+test('older production is read from the sheet columns, in the order the work is done', () => {
   const s = C.stages(proj(), users);
-  assert.deepEqual(s.map(x => [x.n, x.uids.join(), x.out.join(), x.done]), [['এডিটিং', 'a', '', ''], ['থাম্বনেইল', 'a,b', '', ''], ['স্ক্রিপ্ট', '', 'OutSourcing', '']]);
+  assert.deepEqual(s.map(x => [x.n, x.uids.join(), x.out.join(), x.done]), [['স্ক্রিপ্ট', '', 'OutSourcing', ''], ['এডিটিং', 'a', '', ''], ['থাম্বনেইল/পোস্টার', 'a,b', '', '']]);
 });
-test('a finished stage counts at once, in the month it was finished', () => {
-  const k = C.key('Editing'), rows = C.credits([proj({stageDone: {[k]: {at: '2026-12-02', by: 'a'}}})], users, cats);
-  assert.deepEqual(C.stats(rows, '2026-12'), {total: 1, cats: {'নাটিকা': 1}, members: {a: {total: 1, cats: {'নাটিকা': 1}}}});
-  assert.equal(C.stats(rows, '2026-11').total, 0);
+test('a production counts only when it is published, once for every role', () => {
+  const at = o => C.credits([proj(o)], users, cats);
+  assert.equal(C.stats(at({readyDate: '2026-12-02', status: 'Ready', coordApproved: true, finalApproved: true}), '2026-12').total, 0);
+  assert.deepEqual(at({readyDate: '2026-12-02', status: 'Ready'}).map(r => r.state), ['ready', 'ready', 'ready']);
+  const s = C.stats(at({readyDate: '2026-12-02', publishDate: '2026-12-05', status: 'Completed'}), '2026-12');
+  assert.deepEqual(s.members, {a: {total: 2, cats: {'নাটিকা': 1, 'গ্রাফিক ডিজাইন': 1}, days: {5: 2}}, b: {total: 1, cats: {'গ্রাফিক ডিজাইন': 1}, days: {5: 1}}});
 });
-test('a published older production counts every role once', () => {
-  const s = C.stats(C.credits([proj({publishDate: '2026-12-05', status: 'Completed'})], users, cats), '2026-12');
-  assert.deepEqual(s.members, {a: {total: 2, cats: {'নাটিকা': 1, 'গ্রাফিক ডিজাইন': 1}}, b: {total: 1, cats: {'গ্রাফিক ডিজাইন': 1}}});
+test('the same work on the sheet and on the profile is counted once', () => {
+  const pub = proj({publishDate: '2026-12-05', status: 'Completed'}), own = o => ({id: 'o', uid: 'a', title: ' গল্প। ', status: 'Completed', date: '2026-12-04', month: '2026-12', category: 'নাটিকা', quantity: 1, ...o}), n = o => C.stats(C.credits([pub, own(o)], users, cats), '2026-12').members.a.total;
+  assert.equal(n(), 2); assert.equal(n({notDup: true}), 3); assert.equal(n({title: 'অন্য কাজ'}), 3); assert.equal(C.stats(C.credits([pub, own({uid: 'c'})], users, cats), '2026-12').members.c.total, 1);
+  assert.equal(C.onSheet('গল্প', 'a', [pub], users, '2026-12-04').how, 'same'); assert.equal(C.onSheet('গল্প', 'c', [pub], users, '2026-12-04'), null); assert.equal(C.onSheet('পর্ব ৮ আদব', 'a', [proj({title: 'পর্ব ৭ আদব'})], users, '2026-12-04'), null);
+});
+test('the days and the state of a production', () => {
+  assert.equal(C.workDays(proj({readyDate: '2026-11-25'}), '2026-12-10'), 6); assert.equal(C.workDays(proj(), '2026-11-21'), 2);
+  assert.equal(C.status(proj({date: '2026-12-30'}), '2026-12-10'), 'upcoming'); assert.equal(C.status(proj({status: 'Pending'}), '2026-12-10'), 'pending'); assert.equal(C.status(proj({readyDate: '2026-12-01'}), '2026-12-10'), 'ready');
+});
+test('dates as people write them in a spreadsheet', () => {
+  for (const [v, d] of [['2026-12-03', '2026-12-03'], ['03/12/2026', '2026-12-03'], ['3 Dec 2026', '2026-12-03'], ['3-Dec-26', '2026-12-03'], ['31/02/2026', ''], ['soon', '']]) assert.equal(C.readDate(v), d);
+});
+test('columns of the sheet: hidden, renamed, added and in the chosen order', () => {
+  const on = r => C.sheetCols(C.settings(r)).filter(c => c.on), first = on({}); assert.ok(!first.some(c => ['archiving', 'rating'].includes(c.k)));
+  assert.ok(!on({sheetHide: ['due', 'archiving', 'rating']}).some(c => c.k === 'due')); assert.ok(on({sheetHide: []}).some(c => c.k === 'archiving'));
+  assert.ok(on({sheetExtra: [{k: 'x1', n: 'Voice over', t: 'text'}]}).some(c => c.name === 'Voice over'));
 });
 test('saving stages keeps what the old site reads, and a later change there wins', () => {
   const f = C.stageFields([{n: 'এডিটিং', col: 'Editing', uids: ['b'], due: '2026-12-10'}], users);
@@ -51,5 +66,5 @@ test('moving a card forward and back again keeps the stages in step', () => {
   assert.equal(C.move(t, users, 'published', 'a', '2026-12-04').publishDate, '2026-12-04');
 });
 test('an ordinary member has no extra powers, and a role can be switched off', () => {
-  assert.deepEqual(C.settings().roles.member.can, []); assert.deepEqual(C.settings().roles.producer.can, ['prod', 'publish']); assert.equal(C.settings({roles: {content: {off: true}}}).roles.content, undefined);
+  assert.deepEqual(C.settings().roles.member.can, []); assert.deepEqual(C.settings().roles.producer.can, ['prod', 'publish', 'export']); assert.ok(C.settings().roles.content.can.includes('prod')); assert.ok(!C.settings().roles.content.can.includes('approve')); assert.equal(C.settings({roles: {content: {off: true}}}).roles.content, undefined);
 });

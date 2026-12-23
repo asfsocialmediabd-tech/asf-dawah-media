@@ -1,7 +1,7 @@
-// Quiet interface sounds made in the browser: a tap, a page turn, a water drop, and a river for the home page.
-// There is no music and no instrument. People can switch everything off, and the choice is remembered.
+// Quiet interface sounds made in the browser: a tap, a page turn and a water drop. The nasheed of the home page plays only
+// after its button is pressed. People can switch everything off, and the choice is remembered.
 const Sound = (() => {
-  let ctx, river;
+  let ctx, song;
   let on = true;
   try { on = localStorage.getItem('dm-sound') !== 'off'; } catch {}
   const start = () => { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
@@ -19,21 +19,11 @@ const Sound = (() => {
     o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .2);
   }
   const kinds = {tap: () => hiss(1900, .09, .003, .05), page: () => hiss(700, .07, .09, .28, 2100), drop: () => { drop(420, 1050, 0, .12); drop(560, 1400, .1, .07); }};
-  const stopRiver = () => { if (river) { river.g.gain.linearRampToValueAtTime(0, ctx.currentTime + .6); river.s.stop(ctx.currentTime + .7); river = null; } };
   return {
-    get on() { return on; }, get river() { return !!river; },
+    get on() { return on; }, get song() { return !!song && !song.paused; },
     play(k) { if (!on) return; try { start(); kinds[k](); } catch {} },
-    toggle() { on = !on; if (!on) stopRiver(); try { localStorage.setItem('dm-sound', on ? 'on' : 'off'); } catch {} this.play('tap'); },
-    toggleRiver() {
-      if (river) return stopRiver();
-      on = true;
-      try {
-        start(); const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
-        s.buffer = noise(6, 1); s.loop = true; f.type = 'lowpass'; f.frequency.value = 620; lfo.frequency.value = .16; lg.gain.value = 260;
-        lfo.connect(lg).connect(f.frequency); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(.22, ctx.currentTime + 1.5);
-        s.connect(f).connect(g).connect(ctx.destination); s.start(); lfo.start(); river = {s, g};
-      } catch {}
-    },
-    quiet: stopRiver
+    toggle() { on = !on; try { localStorage.setItem('dm-sound', on ? 'on' : 'off'); } catch {} this.play('tap'); },
+    async playSong(find) { if (this.song) return song.pause(); if (!song) { const src = await find(); if (!src) throw {code: ''}; song = new Audio(src); song.loop = true; song.volume = .7; } await song.play(); },
+    quiet() { song?.pause(); }
   };
 })();

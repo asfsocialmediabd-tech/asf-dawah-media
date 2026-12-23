@@ -2,43 +2,55 @@
 // Nothing here touches the page or the database, so it can be tested on its own.
 const Core = (() => {
   const BN = '০১২৩৪৫৬৭৮৯';
-  const bn = n => String(n).replace(/\d/g, d => BN[d]);
+  const LANG = typeof Lang === 'undefined' ? {now: 'bn'} : Lang, isBn = () => LANG.now === 'bn'; // tests run in Bangla unless they say otherwise
+  const bn = n => String(n).replace(/\d/g, d => BN[d]), nf = n => isBn() ? bn(n) : String(n);
   const en = s => String(s ?? '').replace(/[০-৯]/g, d => BN.indexOf(d));
   const pad = n => String(n).padStart(2, '0');
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const MONTHS = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+  const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const DAYS = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
   const at = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d || 1); };
   const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || '');
   const addDays = (s, n) => { const d = at(s); d.setDate(d.getDate() + n); return iso(d); };
   const addMonths = (ym, n) => { const d = at(ym + '-01'); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
   const daysBetween = (a, b) => Math.round((at(b) - at(a)) / 864e5);
-  const day = s => isDate(s) ? `${bn(+s.slice(8))} ${MONTHS[+s.slice(5, 7) - 1]}` : '';
-  const weekday = s => DAYS[at(s).getDay()];
-  const monthName = ym => /^\d{4}-\d\d$/.test(ym || '') ? `${MONTHS[+ym.slice(5) - 1]} ${bn(ym.slice(0, 4))}` : '';
+  const day = s => !isDate(s) ? '' : isBn() ? `${bn(+s.slice(8))} ${MONTHS[+s.slice(5, 7) - 1]}` : `${+s.slice(8)} ${MONTHS_EN[+s.slice(5, 7) - 1].slice(0, 3)}`;
+  const weekday = s => (isBn() ? DAYS : DAYS_EN)[at(s).getDay()];
+  const monthName = ym => /^\d{4}-\d\d$/.test(ym || '') ? `${(isBn() ? MONTHS : MONTHS_EN)[+ym.slice(5) - 1]} ${nf(ym.slice(0, 4))}` : '';
 
   // ---- names used by the old site, kept exactly
   const COLUMNS = ['Editing', 'Thumbnail/Poster', 'Direction', 'Camera', 'Script', 'With Assigned', 'Light'];
-  const COLUMN_BN = {Editing: 'এডিটিং', 'Thumbnail/Poster': 'থাম্বনেইল', Direction: 'নির্দেশনা', Camera: 'ক্যামেরা', Script: 'স্ক্রিপ্ট', 'With Assigned': 'সহযোগী', Light: 'লাইট'};
   const CATEGORIES = ['হারিয়ে যাওয়া সুন্নাহ', 'নাটিকা', 'ডকুমেন্টারি', 'প্রমো / ওভিসি', 'টিভিসি', 'টাইটেল ও ক্যাপশন', 'নাটিকা স্ক্রিপ্ট', 'প্রেস রিলিজ', 'জুমার প্রশ্নোত্তর', 'শর্টস', 'লেকচার', 'গ্রাফিক ডিজাইন', 'কন্টেন্ট পাবলিশ', 'অন্যান্য'];
   const PLATFORMS = ['Ahmadullah (FB)', 'Ahmadullah (YT)', 'As-Sunnah Foundation (FB)', 'As-Sunnah Foundation (YT)', 'ইসলামী প্রশ্নোত্তর (FB)', 'ইসলামী প্রশ্নোত্তর (YT)', 'শরয়ী সমাধান (FB)', 'শরয়ী সমাধান (YT)', 'As-Sunnah (LinkedIn)', 'Internal / All Platforms'];
-  const TEMPLATES = [
-    {n: 'নাটিকা', cat: 'নাটিকা', s: [['Script', 3], ['Direction', 5], ['Camera', 5], ['Light', 5], ['Editing', 10], ['Thumbnail/Poster', 12]]},
-    {n: 'ডকুমেন্টারি', cat: 'ডকুমেন্টারি', s: [['Script', 3], ['Camera', 6], ['Editing', 11], ['Thumbnail/Poster', 12]]},
-    {n: 'হারিয়ে যাওয়া সুন্নাহ', cat: 'হারিয়ে যাওয়া সুন্নাহ', s: [['Script', 2], ['Camera', 4], ['Editing', 6], ['Thumbnail/Poster', 6]]},
-    {n: 'ছোট ভিডিও', cat: 'শর্টস', s: [['Editing', 2], ['Thumbnail/Poster', 2]]}
-  ].map(t => ({...t, s: t.s.map(([col, d]) => ({col, d}))}));
+  // Names kept in Bangla in the database, shown in English when the site is in English.
+  const NAME_EN = {'হারিয়ে যাওয়া সুন্নাহ': 'Lost Sunnah', 'নাটিকা': 'Short Drama', 'ডকুমেন্টারি': 'Documentary', 'প্রমো / ওভিসি': 'Promo / OVC', 'টিভিসি': 'TVC', 'টাইটেল ও ক্যাপশন': 'Titles & Captions', 'নাটিকা স্ক্রিপ্ট': 'Drama Script', 'প্রেস রিলিজ': 'Press Release', 'জুমার প্রশ্নোত্তর': 'Friday Q&A', 'শর্টস': 'Shorts', 'লেকচার': 'Lecture', 'গ্রাফিক ডিজাইন': 'Graphic Design', 'কন্টেন্ট পাবলিশ': 'Content Publishing', 'অন্যান্য': 'Others', 'বড় ভিডিও': 'Long Video', 'ইসলামী প্রশ্নোত্তর (FB)': 'Islamic Q&A (FB)', 'ইসলামী প্রশ্নোত্তর (YT)': 'Islamic Q&A (YT)', 'শরয়ী সমাধান (FB)': 'Shariah Solutions (FB)', 'শরয়ী সমাধান (YT)': 'Shariah Solutions (YT)', 'ভিডিও এডিটর': 'Video Editor', 'গ্রাফিক ডিজাইনার': 'Graphic Designer', 'সোশ্যাল মিডিয়া এক্সিকিউটিভ': 'Social Media Executive', 'ক্যামেরা': 'Camera', 'স্ক্রিপ্ট রাইটার': 'Script Writer'};
+  const NAME_BN = {Editing: 'এডিটিং', 'Thumbnail/Poster': 'থাম্বনেইল/পোস্টার', Direction: 'নির্দেশনা', Camera: 'ক্যামেরা', Script: 'স্ক্রিপ্ট', 'With Assigned': 'সহযোগী', Light: 'লাইট', OutSourcing: 'বাইরের কেউ', Others: 'অন্য কেউ', Cameraman: 'ক্যামেরাম্যান', 'Script Writer': 'স্ক্রিপ্ট রাইটার', 'Media Director': 'মিডিয়া ডিরেক্টর', 'Content Manager': 'কন্টেন্ট ম্যানেজার', 'Production Manager': 'প্রোডাকশন ম্যানেজার'};
+  const show = n => (isBn() ? NAME_BN : NAME_EN)[n] || n || '';
+  // the order in which a production is really made, used for the board
+  const FLOW = ['Script', 'Direction', 'Camera', 'Light', 'With Assigned', 'Editing', 'Thumbnail/Poster'];
 
-  const HOME = ['month', 'people', 'works', 'channels'], JOBS = ['ভিডিও এডিটর', 'গ্রাফিক ডিজাইনার', 'সোশ্যাল মিডিয়া এক্সিকিউটিভ', 'ক্যামেরা', 'স্ক্রিপ্ট রাইটার', 'অন্যান্য'];
+  const HOME = ['month', 'people', 'works', 'channels'], JOBS = ['Video Editor', 'Graphic Designer', 'Social Media Executive', 'Cameraman', 'Script Writer', 'Others'];
+  const CHECKS = ['Title', 'Thumbnail', 'Description', 'Tags'], LINKS = [{name: 'As-Sunnah Foundation', url: 'https://assunnahfoundation.org'}, {name: 'Shaikh Ahmadullah', url: 'https://ahmadullah.info'}];
   const settings = (raw = {}) => ({
     planTargetCount: 50, ...raw,
     platforms: raw.platforms?.length ? raw.platforms.map(platform) : PLATFORMS,
     portfolioCategories: [...new Set([...(raw.portfolioCategories?.length ? raw.portfolioCategories : CATEGORIES).map(cleanCat), 'অন্যান্য'])],
     sheetColumns: raw.sheetColumns?.length ? raw.sheetColumns : COLUMNS,
-    prodTemplates: raw.prodTemplates?.length ? raw.prodTemplates : TEMPLATES,
+    pubChecks: raw.pubChecks || CHECKS, footLinks: raw.footLinks || LINKS,
     approvers: {first: '', final: '', ...raw.approvers}, homeShow: {month: true, people: true, pending: true, works: true, channels: true, credit: true, ...raw.homeShow},
-    homeOrder: [...new Set([...(raw.homeOrder || []).filter(k => HOME.includes(k)), ...HOME])], menuHide: raw.menuHide || [], menuLinks: raw.menuLinks || [], jobs: raw.jobs?.length ? raw.jobs : JOBS, heroScene: raw.heroScene || 'dawn', roles: roles(raw.roles), texts: raw.texts || {}
+    homeOrder: [...new Set([...(raw.homeOrder || []).filter(k => HOME.includes(k)), ...HOME])], menuHide: raw.menuHide || [], menuLinks: raw.menuLinks || [], jobs: raw.jobs?.length ? raw.jobs : JOBS, heroScene: raw.heroScene || 'studio', roles: roles(raw.roles), texts: raw.texts || {}
   });
+  // The production sheet: every column, in the order the admin chose. Role columns come from `sheetColumns`, which the old
+  // site reads too; `sheetExtra` are columns the admin added.
+  const FIXED = {date: ['Starting Date', 'date'], title: ['Content Name', 'title'], cat: ['Category', 'cat'], platform: ['Platform', 'platform'], ready: ['Ready Date', 'date'], publish: ['Publish Date', 'date'], days: ['Working Day', 'days'], coord: ['Co-Ord', 'tick'], final: ['Final', 'tick'], shoot: ['Shooting Date', 'date'], due: ['Due Date', 'date'], archiving: ['Archiving', 'archiving'], rating: ['Rating', 'rating'], status: ['Status', 'status']};
+  function sheetCols(s) {
+    const r = s.sheetColumns.map(c => 'r:' + c), x = (s.sheetExtra || []).map(c => 'x:' + c.k);
+    const base = ['date', 'title', 'cat', 'platform', ...r.slice(0, 1), 'ready', 'publish', 'days', ...r.slice(1, 2), 'coord', 'final', 'shoot', 'due', ...r.slice(2), ...x, 'archiving', 'rating', 'status'], order = (s.sheetOrder || base).filter(k => base.includes(k));
+    for (const k of base) if (!order.includes(k)) { const at = order.indexOf('archiving'); order.splice(at < 0 ? order.length : at, 0, k); }
+    const hide = s.sheetHide || ['archiving', 'rating'], names = s.sheetNames || {};
+    return order.map(k => { const e = k[0] === 'x' && k[1] === ':' ? s.sheetExtra.find(c => 'x:' + c.k === k) : null, role = k.startsWith('r:') ? k.slice(2) : ''; return {k, role, x: e?.k || '', type: role ? 'people' : e ? e.type : FIXED[k][1], name: names[k] || (role ? show(role) : e ? e.n : ''), fixed: FIXED[k]?.[0] || '', on: k === 'title' || !hide.includes(k)}; });
+  }
   const platform = p => String(p || '').replace(/Facebook:\s*Ahmadullah/gi, 'Ahmadullah (FB)').replace(/YouTube:\s*Ahmadullah/gi, 'Ahmadullah (YT)').replace(/Facebook:\s*As-Sunnah Foundation/gi, 'As-Sunnah Foundation (FB)').replace(/YouTube:\s*As-Sunnah Foundation/gi, 'As-Sunnah Foundation (YT)');
   const cleanTitle = t => String(t || '').replace(/^\[.*?\]\s*/, '').replace(/\s*\(শুটিং:.*?\)\s*$/, '').trim();
   function cleanCat(c) {
@@ -80,11 +92,14 @@ const Core = (() => {
   const DONE = ['Completed', 'Published'], READY = ['Ready', 'Ready to Publish'];
   // state of a whole production: running, ready (both approvals given) or published
   const phase = t => t.publishDate || (!t.readyDate && DONE.includes(t.status)) ? 'published' : t.readyDate || READY.includes(t.status) ? 'ready' : 'running';
+  // the same words as the old sheet: published, ready, pending, upcoming or running
+  const status = (t, on = iso(new Date())) => { const p = phase(t); return p !== 'running' ? p : t.status === 'Pending' ? 'pending' : t.date && t.date > on ? 'upcoming' : 'running'; };
+  const workDays = (t, on) => { const e = t.readyDate || t.publishDate || on; return isDate(t.date) && isDate(e) ? Math.max(1, daysBetween(t.date, e) + 1) : ''; };
   const isDone = t => DONE.includes(t.status) || READY.includes(t.status);
   const month = t => String(t.publishDate || '').length >= 7 ? t.publishDate.slice(0, 7) : t.month || String(t.date || '').slice(0, 7);
   const key = name => { let h = 5381; for (const c of String(name)) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return 'k' + h.toString(36); };
   const names = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
-  const label = col => COLUMN_BN[col] || col;
+  const label = show;
 
   // Stages of a production. New ones carry `stages`; older ones are read from the sheet columns.
   // If the old site changes who does a column, that newer choice wins.
@@ -96,14 +111,15 @@ const Core = (() => {
     const push = (k, s) => { const d = t.stageDone?.[k]; out.push({k, ...s, done: d?.at || (old ? on || '1970-01-01' : ''), by: d?.by || ''}); };
     for (const [k, s] of Object.entries(t.stages || {}).sort((a, b) => a[1].o - b[1].o)) {
       const moved = (roles[s.col] || '') !== (s.nm || '');
-      push(k, {n: s.n || label(s.col), col: s.col, o: s.o, due: s.due || '', uids: moved ? legacy(s.col) : s.uids || [], out: others(s.col)});
+      push(k, {n: label(s.col), col: s.col, o: s.o, due: s.due || '', uids: moved ? legacy(s.col) : s.uids || [], out: others(s.col)});
     }
     const have = new Set(out.map(s => s.col)), list = Object.keys(roles).filter(c => names(roles[c]).length && !have.has(c));
     list.sort((a, b) => (COLUMNS.indexOf(a) + 99) % 99 - (COLUMNS.indexOf(b) + 99) % 99);
     for (const col of list) push(key(col), {n: label(col), col, o: out.length, due: '', uids: legacy(col), out: others(col)});
     if (!list.length && !out.length) for (const c of t.crewList || []) { const col = c.role || 'কাজ'; if (c.uid) push(key(col + c.uid), {n: label(col), col, o: out.length, due: '', uids: [c.uid], out: []}); }
-    if (!out.length) for (const u of t.crewUids || []) push(key('কাজ' + u), {n: 'কাজ', col: rawCat(t), o: out.length, due: '', uids: [u], out: []});
-    return out;
+    if (!out.length) for (const u of t.crewUids || []) push(key('কাজ' + u), {n: isBn() ? 'কাজ' : 'Work', col: rawCat(t), o: out.length, due: '', uids: [u], out: []});
+    const at = s => (FLOW.indexOf(s.col) + 99) % 99;
+    return out.filter(s => s.uids.length || s.out.length).sort((a, b) => at(a) - at(b) || a.o - b.o);
   }
   // What to write when an admin saves the stages: new fields plus everything the old site reads.
   function stageFields(list, users, keepRoles = {}) {
@@ -117,27 +133,44 @@ const Core = (() => {
     return {stages: st, sheetRoles, crewList, crewUids: [...new Set(crewList.map(c => c.uid))], memberName: [...new Set(Object.values(sheetRoles).flatMap(names))].join(', ')};
   }
 
-  // Every piece of finished or open work, one row per person. Reports, lists and profiles all use this,
-  // so own work and production are counted once and in the same way everywhere.
+  // Every piece of work, one row per person. Reports, lists and profiles all use this, so own work and production are
+  // counted once and in the same way everywhere. A production counts for everybody on it when it is published.
+  const norm = t => en(cleanTitle(t)).toLowerCase().replace(/[\s\-–—_:;,.।'"“”|()[\]]+/g, '');
   function credits(tasks, users, cats) {
-    const rows = [];
-    for (const t of tasks) {
-      if (!t.isPipeline) { rows.push({id: t.id, uid: t.uid, title: cleanTitle(t.title), cat: category(rawCat(t), cats), qty: qty(t), date: t.date || '', month: month(t), done: isDone(t), t}); continue; }
-      for (const s of stages(t, users)) {
-        const fin = t.stageDone?.[s.k]?.at;
-        for (const uid of s.uids) rows.push({id: t.id, k: s.k, uid, title: cleanTitle(t.title), cat: category(roleCat(t, s.col), cats), qty: qty(t), date: fin ? s.done : s.done || t.date || '', month: fin ? s.done.slice(0, 7) : month(t), done: !!s.done, stage: s.n, due: s.due, t});
+    const rows = [], sheet = new Map();
+    for (const t of tasks) if (t.isPipeline) {
+      const p = phase(t), state = {published: 'done', ready: 'ready'}[p] || (status(t) === 'running' ? 'run' : 'wait'), title = cleanTitle(t.title), date = p === 'published' ? t.publishDate || t.readyDate || t.date || '' : p === 'ready' ? t.readyDate || t.date || '' : t.date || '';
+      for (const s of stages(t, users)) for (const uid of s.uids) {
+        rows.push({id: t.id, k: s.k, uid, title, cat: category(roleCat(t, s.col), cats), qty: qty(t), date, month: month(t), done: p === 'published', state, stage: s.n, col: s.col, due: t.dueDate || '', t});
+        const n = norm(title); if (n) (sheet.get(uid + n) || sheet.set(uid + n, []).get(uid + n)).push(t);
       }
-      if (t.publishUid) rows.push({id: t.id, k: 'pub', uid: t.publishUid, title: cleanTitle(t.title), cat: category('কন্টেন্ট পাবলিশ', cats), qty: 1, date: t.publishDate || '', month: month(t), done: phase(t) === 'published', stage: 'পাবলিশ', due: t.dueDate || '', t});
+    }
+    for (const t of tasks) if (!t.isPipeline) {
+      // the same work written twice, on the sheet and by the person: the sheet counts
+      if (!t.notDup && sheet.get(t.uid + norm(t.title))?.some(p => near(p, t.date))) continue;
+      const done = isDone(t); rows.push({id: t.id, uid: t.uid, title: cleanTitle(t.title), cat: category(rawCat(t), cats), qty: qty(t), date: t.date || '', month: month(t), done, state: done ? 'done' : t.status === 'Pending' ? 'wait' : 'run', t});
     }
     return rows;
   }
+  const near = (p, d) => !isDate(d) || !isDate(p.date) || (d >= addDays(p.date, -31) && d <= addDays(p.publishDate || p.readyDate || d, 14));
+  // Is this title already on the sheet with this person's name? 'same' when the names match, 'like' when they are close.
+  function onSheet(title, uid, tasks, users, date) {
+    const n = norm(title), w = words(title), nums = x => (en(x).match(/\d+/g) || []).join(); let like = null, best = .59; if (!n) return null;
+    for (const t of tasks) {
+      if (!t.isPipeline || !near(t, date) || !stages(t, users).some(s => s.uids.includes(uid))) continue;
+      const x = cleanTitle(t.title); if (norm(x) === n) return {how: 'same', t};
+      if (nums(x) && nums(title) && nums(x) !== nums(title)) continue;
+      const v = words(x), k = w.filter(y => v.includes(y)).length / Math.max(1, Math.min(w.length, v.length)); if (v.length && w.length > 1 && k > best) { best = k; like = {how: 'like', t}; }
+    }
+    return like;
+  }
   const sum = rows => rows.reduce((n, r) => n + r.qty, 0);
-  // {total, cats: {category: n}, members: {uid: {total, cats}}} for one month
+  // {total, cats: {category: n}, days: {day: n}, members: {uid: {total, cats, days}}} for one month
   function stats(rows, ym) {
-    const out = {total: 0, cats: {}, members: {}};
+    const out = {total: 0, cats: {}, days: {}, members: {}}, add = (o, k, n) => o[k] = (o[k] || 0) + n;
     for (const r of rows) if (r.done && r.month === ym) {
-      const m = out.members[r.uid] ||= {total: 0, cats: {}};
-      out.total += r.qty; m.total += r.qty; out.cats[r.cat] = (out.cats[r.cat] || 0) + r.qty; m.cats[r.cat] = (m.cats[r.cat] || 0) + r.qty;
+      const m = out.members[r.uid] ||= {total: 0, cats: {}, days: {}}, d = r.date?.startsWith(ym) ? +r.date.slice(8) : 1;
+      out.total += r.qty; m.total += r.qty; add(out.cats, r.cat, r.qty); add(m.cats, r.cat, r.qty); add(out.days, d, r.qty); add(m.days, d, r.qty);
     }
     return out;
   }
@@ -167,45 +200,56 @@ const Core = (() => {
     const top = Object.keys(n).filter(c => cats.includes(c)).sort((a, b) => n[b] - n[a])[0];
     return {cat: top || 'অন্যান্য', row: rows.find(r => r.cat === top)};
   }
-  // Stage dates stretched or squeezed so that the whole production fits between two days.
-  function spread(list, from, due) {
-    const max = Math.max(1, ...list.map(s => s.d || 0)), room = Math.max(0, daysBetween(from, due) - (daysBetween(from, due) > 3 ? 1 : 0));
-    return list.map(s => ({...s, due: addDays(from, Math.round((s.d || 0) / max * room))}));
+  // A date as people write it in a spreadsheet: 2026-12-03, 03/12/2026, 3 Dec 2026 or 3-Dec-26.
+  function readDate(v, year = new Date().getFullYear()) {
+    const s = en(v).trim(); let m, y, mo, d;
+    if ((m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))) [, y, mo, d] = m;
+    else if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2,4}))?$/))) [, d, mo, y] = m;
+    else if ((m = s.match(/^(\d{1,2})[-\s]([A-Za-z]{3,})[-,\s]*(\d{2,4})?$/))) { d = m[1]; mo = MONTHS_EN.findIndex(x => x.toLowerCase().startsWith(m[2].slice(0, 3).toLowerCase())) + 1; y = m[3]; }
+    else return '';
+    y = +(y || year); if (y < 100) y += 2000; const out = `${y}-${pad(mo)}-${pad(d)}`;
+    return +mo >= 1 && +mo <= 12 && iso(at(out)) === out ? out : '';
   }
-  // What to write when a production is moved to another place on the board. `to` is a stage column, or ok, ready, published.
+  // What to write when a production is moved to another place on the board. `to` is a stage column, or ok (finished, waiting
+  // for the two ticks), ready (both given) or published.
   function move(t, users, to, uid, on) {
-    const st = stages(t, users), i = ['ok', 'ready', 'published'].includes(to) ? st.length : st.findIndex(s => s.col === to), up = {};
+    const st = stages(t, users), end = ['ok', 'ready', 'published'].includes(to), i = end ? st.length : st.findIndex(s => s.col === to), up = {};
     if (i < 0) return null;
-    st.forEach((s, j) => { const has = t.stageDone?.[s.k]; if (j < i && !has) up['stageDone.' + s.k] = {at: phase(t) === 'running' ? on : s.done || on, by: uid}; if (j >= i && has) up['stageDone.' + s.k] = null; });
-    const put = (k, v) => { if ((t[k] ?? (typeof v === 'boolean' ? false : '')) !== v) up[k] = v; };
-    const past = to === 'ready' || to === 'published';
-    if (past || t.coordApproved) put('coordApproved', past); if (past || t.finalApproved) put('finalApproved', past);
-    put('readyDate', past ? t.readyDate || on : ''); put('publishDate', to === 'published' ? t.publishDate || on : ''); if (past || phase(t) !== 'running') put('status', {ready: 'Ready', published: 'Completed'}[to] || 'Ongoing');
+    st.forEach((s, j) => { const has = t.stageDone?.[s.k]; if (j < i && !has) up['stageDone.' + s.k] = {at: s.done || on, by: uid}; if (j >= i && has) up['stageDone.' + s.k] = null; });
+    const put = (k, v) => { if ((t[k] ?? (typeof v === 'boolean' ? false : '')) !== v) up[k] = v; }, both = to === 'ready' || to === 'published';
+    put('coordApproved', both); put('finalApproved', both); put('readyDate', end ? t.readyDate || on : ''); put('publishDate', to === 'published' ? t.publishDate || on : '');
+    put('status', to === 'published' ? 'Completed' : end ? 'Ready' : 'Ongoing');
     return up;
   }
 
   // ---- who may do what. The super admin may do everything; other roles can be renamed, changed and added in the panel.
-  const PERMS = [['prod', 'প্রোডাকশন যোগ করা ও ভাগ করে দেওয়া'], ['approve', 'কাজ অনুমোদন দেওয়া'], ['publish', 'পাবলিশ হয়েছে বলে তোলা'], ['others', 'অন্যের কাজ ও প্রোফাইল ঠিক করা'], ['lists', 'কাজের ধাপ, ধরন ও প্ল্যাটফর্ম সাজানো'], ['site', 'ওয়েবসাইটের লেখা ও ছবি বদলানো'], ['data', 'ট্র্যাশ, ইতিহাস ও ব্যাকআপ']];
+  const PERMS = [['prod', 'Add and edit the production sheet, assign people'], ['approve', 'Give the Co-Ord and Final ticks'], ['publish', 'Mark work as published'], ['export', 'Download the sheet and everybody’s reports'], ['ideas', 'Read the idea box'], ['others', 'Correct other people’s work and profiles'], ['lists', 'Change sheet columns, categories and platforms'], ['site', 'Change the website’s words and pictures'], ['data', 'Trash, change history and backup']];
   const ROLES = {
-    member: {name: 'সদস্য', note: 'নিজের কাজ যোগ করেন, নিজের অংশ শেষ করেন', can: []},
-    producer: {name: 'প্রোডাকশন ম্যানেজার', note: 'প্রোডাকশনে কাজ যোগ করে সবাইকে ভাগ করে দেন', can: ['prod', 'publish']},
-    content: {name: 'কনটেন্ট ম্যানেজার', note: 'হোম পেজের কাজ ও লেখা দেখেন', can: ['site', 'publish']},
-    director: {name: 'অ্যাডমিন', note: 'সদস্য অনুমোদন ও রোল ছাড়া সবকিছু', can: PERMS.map(p => p[0])}
+    member: {name: 'Member', note: '', can: []},
+    producer: {name: 'Production Manager', note: '', can: ['prod', 'publish', 'export']},
+    content: {name: 'Content Manager', note: '', can: ['prod', 'publish', 'export', 'site']},
+    director: {name: 'Media Director', note: '', can: PERMS.map(p => p[0])}
   };
   const roles = raw => { const out = {}; for (const k of new Set([...Object.keys(ROLES), ...Object.keys(raw || {})])) { const r = {...ROLES[k], ...raw?.[k]}; if (!r.off) out[k] = {name: r.name || k, note: r.note || '', can: k === 'member' ? raw?.member?.can || [] : r.can || [], own: !ROLES[k]}; } return out; };
 
   // ---- every sentence an admin can change. [key, where it is, first value]. A key without a dot is also used by the old site.
   const TEXT = [
-    ['পরিচয়', [['title', 'সাইটের নাম', 'দাওয়াহ মিডিয়া'], ['subtitle', 'নামের নিচের লাইন', 'আস-সুন্নাহ ফাউন্ডেশন']]],
-    ['উপরের মেনু', [['menu.home', 'হোম', 'হোম'], ['menu.works', 'কাজ', 'কাজ'], ['menu.team', 'টিম', 'টিম'], ['menu.login', 'লগইন বোতাম', 'টিম লগইন']]],
-    ['হোম পেজ', [['notice', 'উপরে ঘোষণা (খালি রাখলে দেখাবে না)', ''], ['heroLine1', 'বড় লেখা, প্রথম অংশ', 'আস-সুন্নাহ ফাউন্ডেশন'], ['heroLine2', 'বড় লেখা, দ্বিতীয় অংশ', 'দাওয়াহ মিডিয়া'], ['heroDesc', 'পরিচিতি', ''], ['hero.btn', 'প্রথম বোতাম', 'আমাদের কাজ দেখুন'], ['month.h', 'মাসের কাজের শিরোনাম', 'টিমের সবার করা কাজ'], ['people.h', 'সদস্য তালিকার শিরোনাম', 'কে কতটা করছেন'], ['people.p', 'সদস্য তালিকার বর্ণনা', 'নামে চাপলে তাঁর কাজের পেজ খুলবে।'], ['works.h', 'বাছাই কাজের শিরোনাম', 'আমাদের কাজ'], ['works.all', 'বাছাই কাজের বোতাম', 'সব কাজ দেখুন'], ['chan.h', 'চ্যানেলের শিরোনাম', 'যেখানে আমাদের পাবেন']]],
-    ['টিম পেজ', [['team.h', 'শিরোনাম', 'আমাদের টিম'], ['team.p', 'বর্ণনা', 'প্রত্যেকের নিজের পেজ আছে। নামে চাপলে তাঁর কাজ দেখা যাবে।']]],
-    ['ফুটার', [['addressBn', 'ঠিকানা', ''], ['foot.copy', 'স্বত্ব', '© আস-সুন্নাহ ফাউন্ডেশন'], ['foot.credit', 'Contributor শিরোনাম', 'ওয়েবসাইটটি বানিয়েছেন'], ['creditName', 'Contributor নাম', ''], ['creditRole', 'Contributor পদবি', '']]],
-    ['লগইন', [['login.h', 'লগইন শিরোনাম', 'স্বাগতম'], ['login.p', 'লগইন বর্ণনা', 'আগের ইমেইল ও পাসওয়ার্ড দিয়েই ঢুকতে পারবেন।'], ['signup.h', 'নতুন অ্যাকাউন্ট শিরোনাম', 'নতুন অ্যাকাউন্ট'], ['signup.p', 'নতুন অ্যাকাউন্ট বর্ণনা', 'তথ্য দিলে সুপার অ্যাডমিন অনুমোদন দেবেন, তারপর ভেতরে ঢুকতে পারবেন।'], ['pending.p', 'অনুমোদনের অপেক্ষার লেখা', 'আপনার আবেদন সুপার অ্যাডমিনের কাছে গেছে। অনুমোদন পেলে এই পেজ নিজে থেকেই খুলে যাবে।']]],
-    ['ভেতরের পেজ', [['nav.work', 'মেনু: আমার কাজ', 'আমার কাজ'], ['nav.production', 'মেনু: প্রোডাকশন', 'প্রোডাকশন'], ['nav.add', 'মেনু: কাজ যোগ', 'কাজ যোগ'], ['nav.team', 'মেনু: টিম', 'টিম'], ['nav.report', 'মেনু: রিপোর্ট', 'রিপোর্ট'], ['work.hi', 'সম্ভাষণ', 'আসসালামু আলাইকুম'], ['work.ask', 'কাজ যোগের ঘরের ইঙ্গিত', 'কী কাজ করলেন? এখানে লিখুন']]]
+    ['Name', [['title', 'Site name', 'ASF Dawah Media'], ['subtitle', 'Organisation', 'As-Sunnah Foundation']]],
+    ['Top menu', [['menu.home', 'Home', 'Home'], ['menu.production', 'Production', 'Production'], ['menu.monthly', 'Monthly', 'Monthly'], ['menu.team', 'Team', 'Team'], ['menu.works', 'Our Work', 'Our Work'], ['menu.login', 'Login button', 'Team login']]],
+    ['Home page', [['notice', 'Announcement at the top (empty hides it)', ''], ['heroLine1', 'Big heading, first line', 'As-Sunnah Foundation'], ['heroLine2', 'Big heading, second line', 'Dawah Media'], ['heroDesc', 'Introduction', 'Lectures, short dramas, documentaries and designs that carry a good word to people.'], ['hero.btn', 'First button', 'See our work'], ['month.h', 'Heading of the month’s work', 'works finished by the team'], ['people.h', 'Heading of the member list', 'Who is doing what'], ['people.p', 'Line under the member list', 'Tap a name to open that person’s page.'], ['works.h', 'Heading of selected work', 'Our Work'], ['works.all', 'Button of selected work', 'See all work'], ['chan.h', 'Heading of social media', 'Follow Us']]],
+    ['Team page', [['team.h', 'Heading', 'Our Team'], ['team.p', 'Description', 'Everyone has a page. Tap a name to see the work.']]],
+    ['Footer', [['addressBn', 'Address', ''], ['foot.links', 'Heading of the links', 'Foundation'], ['foot.copy', 'Copyright', '© As-Sunnah Foundation'], ['foot.credit', 'Contributor heading', 'Website made by'], ['creditName', 'Contributor name', ''], ['creditRole', 'Contributor position', '']]],
+    ['Login', [['login.h', 'Login heading', 'Welcome'], ['login.p', 'Login description', 'Use the same email and password as before.'], ['signup.h', 'New account heading', 'New account'], ['signup.p', 'New account description', 'Send your details. You can enter once the super admin approves.'], ['pending.p', 'While waiting for approval', 'Your request is with the super admin. This page opens by itself once you are approved.']]],
+    ['Inside pages', [['nav.work', 'Menu: My Work', 'My Work'], ['work.hi', 'Greeting', 'Assalamu Alaikum'], ['work.ask', 'Hint in the work box', 'What did you do? Write it here']]]
   ];
   const TEXTS = Object.fromEntries(TEXT.flatMap(g => g[1].map(([k, , v]) => [k, v])));
-  const text = (s, k) => (k.includes('.') ? s.texts?.[k] : s[k]) ?? TEXTS[k] ?? '';
+  // Each sentence has an English and a Bangla version. What the old site saved is used for both unless it is in Bangla only.
+  const hasBn = v => /[\u0980-\u09FF]/.test(v || '');
+  const text = (s, k, lang = LANG.now) => {
+    const old = k.includes('.') ? s.texts?.[k] : s[k], own = s.texts?.['en:' + k], first = TEXTS[k] ?? '';
+    if (lang === 'en') return own ?? (old && !hasBn(old) ? old : first || old || '');
+    return old ?? (first && LANG.bn ? LANG.bn(first) : first);
+  };
 
   // ---- colours. The three of the logo by default; text on a button is always kept readable.
   const LOOK = {main: '#399747', light: '#8ac440', accent: '#f59120'};
@@ -221,6 +265,6 @@ const Core = (() => {
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {bn, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, MONTHS, CATEGORIES, COLUMNS, TEMPLATES, settings, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, isDone, month, key, label, stages, stageFields, credits, sum, stats, parseLines, youtube, link, nextTitle, guess, spread, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

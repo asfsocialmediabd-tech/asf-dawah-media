@@ -2,87 +2,142 @@
 const Store = (() => {
   const S = {
     auth: 'wait',        // wait, out, new (signed in, no profile yet), pending (waiting for approval), in
-    me: null, account: null, users: [], tasks: [], raw: {}, works: [], shows: [], profiles: [], stats: {}, trash: [], log: [], loaded: {}, io: null
+    me: null, account: null, users: [], tasks: [], raw: {}, works: [], shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], ideas: [], notices: [], loaded: {}, io: null
   };
   let queued = false; const subs = [];
   S.on = f => subs.push(f);
-  S.changed = () => { S.cache = null; if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f()); }); } };
+  S.changed = () => { S.cache = S.sheet = null; if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f()); }); } };
+  // Visitors see a small public copy; signed-in people see the work itself. The sample has everything in memory.
+  const whole = () => S.isIn || CONFIG.demo;
   Object.defineProperties(S, {
     settings: {get: () => Core.settings(S.raw)},
     isIn: {get: () => S.auth === 'in'},
     // anybody trusted with more than their own work
     isStaff: {get: () => S.isSuper || (S.isIn && !!S.settings.roles[S.me?.role]?.can.length)},
     isSuper: {get: () => S.auth === 'in' && S.me?.role === 'superadmin'},
+    folk: {get: () => S.users.length ? S.users : S.profiles},
     // approved people, in the order the admin chose
-    people: {get: () => (S.isIn ? S.users.filter(u => u.approved || u.role === 'superadmin') : [...S.profiles]).sort((a, b) => (a.sortOrder || 999) - (b.sortOrder || 999))},
-    rows: {get: () => (S.cache ||= Core.credits(S.tasks, S.users, S.settings.portfolioCategories))}
+    people: {get: () => (whole() ? S.users.filter(u => u.approved || u.role === 'superadmin') : [...S.profiles]).sort((a, b) => (a.sortOrder || 999) - (b.sortOrder || 999))},
+    prods: {get: () => (S.sheet ||= whole() ? S.tasks.filter(t => t.isPipeline) : [...new Map(Object.values(S.pub).flatMap(m => m.sheet || []).map(t => [t.id, {...t, isPipeline: true}])).values()])},
+    rows: {get: () => (S.cache ||= whole() ? Core.credits(S.tasks, S.folk, S.settings.portfolioCategories) : Object.entries(S.pub).flatMap(([month, m]) => (m.rows || []).map((r, i) => ({...r, id: r.id || month + i, month, done: r.state === 'done', stage: Core.show(r.stage), t: {isPipeline: !!r.stage}}))))}
   });
   S.can = p => S.isSuper || (S.isIn && !!S.settings.roles[S.me?.role]?.can.includes(p));
   S.user = id => S.users.find(u => u.id === id) || S.profiles.find(u => u.id === id);
-  S.month = ym => S.isIn ? Core.stats(S.rows, ym) : S.stats[ym] || {total: 0, cats: {}, members: {}};
-  const now = () => new Date().toISOString(), today = () => Core.iso(new Date());
-  const io = () => S.io, find = id => S.tasks.find(t => t.id === id);
-  const note = text => { if (S.isStaff) io().create('activity', {at: now(), uid: S.me.id, name: S.me.name, text}).catch(() => {}); };
+  // Older months are not read in full after signing in; the kept totals are used until they are.
+  S.month = ym => { let m = whole() ? Core.stats(S.rows, ym) : S.stats[ym]; const kept = S.stats[ym]; if (whole() && kept?.total > m.total && ym < Core.addMonths(today().slice(0, 7), -2)) m = kept; return {total: 0, cats: {}, days: {}, members: {}, ...m}; };
+  // people who hold a permission through their role (used to know whom to tell)
+  S.holders = p => S.users.filter(u => u.approved && u.role !== 'superadmin' && S.settings.roles[u.role]?.can.includes(p)).map(u => u.id);
+  const bosses = () => S.users.filter(u => u.role === 'superadmin').map(u => u.id);
+  S.approvers = step => { const a = S.settings.approvers[step]; if (a) return [a]; const l = S.holders('approve'); return l.length ? l : bosses(); };
+  const now = () => new Date().toISOString(), today = () => Core.iso(new Date()), name = id => S.user(id)?.name || '';
+  const io = () => S.io, find = id => S.tasks.find(t => t.id === id), title = t => Core.cleanTitle(t.title);
+  // The change history keeps the sentence and its values apart, so it can be read in either language.
+  const note = (k, v = [], ref = '') => { if (S.isIn) io().create('activity', {at: now(), uid: S.me.id, name: S.me.name, k, v: v.map(String), ref}).catch(() => {}); };
+  // A line under the bell of each person. Never sent to oneself.
+  const tell = (to, kind, t, x = '') => { const l = [...new Set(to)].filter(u => u && u !== S.me.id && S.user(u)); if (l.length) io().createMany('notices', l.map(u => ({to: u, kind, title: title(t), ref: t.id || '', x, by: S.me.id, name: S.me.name, at: now(), seen: false}))).catch(() => {}); };
+  const COLS = {title: 'title', date: 'date', shoot: 'shootingDate', due: 'dueDate', archiving: 'archiving', rating: 'rating', status: 'status', brief: 'brief', links: 'links', qty: 'quantity'};
+  const key = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
   Object.assign(S, {
     // ---- own work
     addWork: list => io().createMany('tasks', list.map(w => ({
       uid: S.me.id, memberName: S.me.name, memberRole: S.me.designation || '', date: w.date, month: w.date.slice(0, 7), category: w.cat, productionType: w.cat,
-      title: w.title, platform: w.platform || '', status: w.status || 'Completed', isPipeline: false, quantity: w.qty, rating: 0, createdAt: now(), ...(w.link ? {link: w.link} : {})
+      title: w.title, platform: w.platform || '', status: w.status || 'Completed', isPipeline: false, quantity: w.qty, rating: 0, createdAt: now(), ...(w.link ? {link: w.link} : {}), ...(w.notDup ? {notDup: true} : {})
     }))),
     editWork: (id, w) => io().update('tasks', id, {title: w.title, date: w.date, month: w.date.slice(0, 7), category: w.cat, productionType: w.cat, platform: w.platform, status: w.status, quantity: w.qty, link: w.link || ''}),
     setWork: (id, done) => io().update('tasks', id, done ? {status: 'Completed', date: today(), month: today().slice(0, 7)} : {status: 'Ongoing'}),
     patchWork: (id, up) => io().update('tasks', id, up),
-    // ---- production
-    async saveProject(id, p) {
-      const old = id && find(id), gone = old ? Core.stages(old, S.users).filter(s => !p.stages.some(x => x.col === s.col)).map(s => s.col) : [];
-      const keep = {...old?.sheetRoles}; gone.forEach(c => delete keep[c]);
-      const f = Core.stageFields(p.stages, S.users, keep);
-      const data = {...f, title: p.title, category: p.cat, productionType: p.cat, platform: p.platform, quantity: p.qty, date: p.date, dueDate: p.due, shootingDate: p.shoot, brief: p.brief, publishUid: p.publishUid,
-        stageUids: [...new Set([...f.crewUids, p.publishUid].filter(Boolean))], updatedAt: now()};
-      if (!old || !old.publishDate) data.month = p.date.slice(0, 7);
-      if (id) await io().update('tasks', id, data);
-      else id = await io().create('tasks', {uid: S.me.id, readyDate: '', publishDate: '', coordApproved: false, finalApproved: false, archiving: 'Pending', rating: 0, status: 'Ongoing', isPipeline: true, isMasterProject: true, createdAt: now(), stageDone: {}, comments: {}, ...data});
-      note(`${old ? 'প্রোডাকশন বদলেছেন' : 'নতুন প্রোডাকশন'}: ${p.title}`);
-      return id;
+    // ---- production. A new row is empty except for its starting date.
+    async newRows(list) {
+      // an old row pasted with its publishing date keeps it only when this person may publish without the Final tick
+      if (!S.isSuper && !(S.can('publish') && S.settings.needFinal === false)) list = list.map(({publish, ...x}) => ({...x, ready: x.ready || publish}));
+      const ids = await io().createMany('tasks', list.map(x => {
+        const roles = x.roles || {}, st = Object.entries(roles).filter(r => r[1].uids.length || r[1].out.length).map(([col, r]) => ({k: Core.key(col), n: col, col, uids: r.uids, out: r.out})), f = Core.stageFields(st, S.users), date = x.date || today();
+        return {uid: S.me.id, title: x.title || '', category: x.cat || '', productionType: x.cat || '', platform: x.platform || '', quantity: 1, ...f, stageDone: {}, comments: {}, date, month: date.slice(0, 7), readyDate: x.ready || '', publishDate: x.publish || '', shootingDate: x.shoot || '', dueDate: x.due || '',
+          coordApproved: !!x.coord, finalApproved: !!x.final, archiving: 'Pending', rating: 0, status: x.publish ? 'Completed' : x.ready ? 'Ready' : 'Ongoing', extra: x.extra || {}, isPipeline: true, isMasterProject: true, createdAt: now(), updatedAt: now()};
+      }));
+      list.forEach((x, i) => { if (x.title) note('Added “{0}” to the sheet', [x.title], ids[i]); tell(Object.values(x.roles || {}).flatMap(r => r.uids), 'assign', {id: ids[i], title: x.title || ''}); });
+      return ids;
     },
-    setStage: (id, k, done) => io().update('tasks', id, {[`stageDone.${k}`]: done ? {at: today(), by: S.me.id} : S.io.DEL, lastStage: k}),
-    // who does one stage; everything else about the production stays
-    setWho(id, k, uids, due) {
-      const t = find(id), list = Core.stages(t, S.users).map(s => s.k === k ? {...s, uids: uids || s.uids, out: uids ? [] : s.out, due: due ?? s.due} : s), f = Core.stageFields(list, S.users, t.sheetRoles || {});
-      return io().update('tasks', id, {...f, stageUids: [...new Set([...f.crewUids, t.publishUid].filter(Boolean))], updatedAt: now()});
+    // One cell of the sheet. Writes exactly what the old site expects and returns what takes it back.
+    async setCell(id, k, v) {
+      const t = find(id); let up;
+      if (k.startsWith('r:')) return S.setWho(id, k.slice(2), v.uids, v.out);
+      if (k.startsWith('x:')) up = {['extra.' + k.slice(2)]: v};
+      else if (k === 'cat') up = {category: v, productionType: v};
+      else if (k === 'platform') up = {platform: v.join(', ')};
+      else if (k === 'ready') up = v ? {readyDate: v, status: t.publishDate ? 'Completed' : 'Ready'} : {readyDate: '', coordApproved: false, finalApproved: false, status: 'Ongoing'};
+      else if (k === 'publish') up = v ? {publishDate: v, status: 'Completed', ...(t.readyDate ? {} : {readyDate: v})} : {publishDate: '', status: t.readyDate ? 'Ready' : 'Ongoing'};
+      else up = {[COLS[k]]: v};
+      if (k === 'date' && v && !t.publishDate) up.month = v.slice(0, 7);
+      const was = {}; for (const f of Object.keys(up)) { const [a, b] = f.split('.'); was[f] = b ? t[a]?.[b] ?? io().DEL : t[f] ?? (typeof up[f] === 'boolean' ? false : ''); }
+      const show = x => Array.isArray(x) ? x.map(y => y.u || y).join(', ') : x === io().DEL ? '' : x, from = show(Object.values(was)[0]), to = show(v), fresh = k === 'ready' && v && !t.readyDate;
+      await io().update('tasks', id, {...up, updatedAt: now()}); note('“{0}”: {1} changed from {2} to {3}', [title(t), k.replace(/^x:/, ''), from || '-', to || '-'], id);
+      if (fresh) tell(S.approvers(t.coordApproved ? 'final' : 'first'), t.coordApproved ? 'final' : 'first', t);
+      if (k === 'publish' && v) tell(Core.stages(t, S.users).flatMap(s => s.uids), 'published', t);
+      return () => io().update('tasks', id, was);
+    },
+    async setWho(id, col, uids, out = []) {
+      const t = find(id), old = Core.stages(t, S.users), list = old.filter(s => s.col !== col), had = old.find(s => s.col === col), was = Object.fromEntries(['stages', 'sheetRoles', 'crewList', 'crewUids', 'memberName'].map(k => [k, structuredClone(t[k] ?? (k === 'stages' || k === 'sheetRoles' ? {} : k === 'memberName' ? '' : []))]));
+      if (uids.length || out.length) list.push({k: had?.k || Core.key(col), n: col, col, uids, out});
+      const f = Core.stageFields(list, S.users, {...t.sheetRoles, [col]: ''}); await io().update('tasks', id, {...f, updatedAt: now()});
+      note('“{0}”: {1} changed from {2} to {3}', [title(t), col, had ? [...had.uids.map(name), ...had.out].join(', ') : '-', [...uids.map(name), ...out].join(', ') || '-'], id); tell(uids.filter(u => !had?.uids.includes(u)), 'assign', t, col);
+      return () => io().update('tasks', id, was);
     },
     patchProject: (id, up) => io().update('tasks', id, {...up, updatedAt: now()}),
+    // The two ticks. Sending back clears the ready date, so the work is running again.
+    async tick(id, step, yes, reason = '') {
+      const t = find(id), was = {coordApproved: !!t.coordApproved, finalApproved: !!t.finalApproved, readyDate: t.readyDate || '', status: t.status || 'Ongoing', approvals: t.approvals || {}};
+      const up = reason ? {coordApproved: false, finalApproved: false, readyDate: '', status: 'Ongoing'} : step === 'first' ? {coordApproved: yes, ...(yes ? {} : {finalApproved: false})} : {finalApproved: yes};
+      up.approvals = {...t.approvals, [step]: {uid: S.me.id, at: now(), yes, reason}};
+      await io().update('tasks', id, up); note(reason ? 'Sent back “{0}”: {1}' : yes ? (step === 'first' ? 'Co-Ord tick: {0}' : 'Final tick: {0}') : 'Tick removed: {0}', [title(t), reason], id);
+      if (reason) tell(Core.stages(t, S.users).flatMap(s => s.uids), 'back', t, reason); else if (yes && t.readyDate) step === 'first' ? tell(S.approvers('final'), 'final', t) : tell(S.holders('publish'), 'ready', t);
+      return () => io().update('tasks', id, was);
+    },
     // Moves a production on the board and returns what takes it back.
     async moveTo(id, to) {
       const t = find(id), up = Core.move(t, S.users, to, S.me.id, today()); if (!up || !Object.keys(up).length) return null;
       const was = {}; for (const [k, v] of Object.entries(up)) { const [a, b] = k.split('.'); was[k] = (b ? t[a]?.[b] : t[a]) ?? (b ? io().DEL : typeof v === 'boolean' ? false : ''); if (v === null) up[k] = io().DEL; }
-      if (Object.keys(up).some(k => k === 'finalApproved')) { up.approvals = {...t.approvals, final: {uid: S.me.id, at: now(), yes: !!up.finalApproved, reason: ''}}; was.approvals = t.approvals || {}; }
-      await io().update('tasks', id, up); note(`সরিয়েছেন: ${Core.cleanTitle(t.title)}`);
+      await io().update('tasks', id, up); note('Moved on the board: {0}', [title(t)], id);
+      if (to === 'ok') tell(S.approvers('first'), 'first', t); if (to === 'ready') tell(S.holders('publish'), 'ready', t);
       return () => io().update('tasks', id, was);
     },
-    approve(id, step, yes, reason) {
-      const t = find(id), up = step === 'first' ? {coordApproved: yes} : {finalApproved: yes, readyDate: yes ? today() : '', status: yes ? 'Ready' : 'Ongoing'};
-      if (!yes) up.coordApproved = false;
-      up.approvals = {...t.approvals, [step]: {uid: S.me.id, at: now(), yes, reason: reason || ''}};
-      note(`${step === 'first' ? 'প্রথম' : 'চূড়ান্ত'} ${yes ? 'অনুমোদন' : 'ফেরত'}: ${Core.cleanTitle(t.title)}`);
-      return io().update('tasks', id, up);
+    nextPart(id, same) {
+      const t = find(id), n = Core.nextTitle(title(t)) || `${title(t)} - 2`, roles = {}; if (same) for (const s of Core.stages(t, S.users)) roles[s.col] = {uids: s.uids, out: s.out};
+      return S.newRows([{title: n, cat: t.productionType || t.category, platform: t.platform, roles}]).then(l => l[0]);
     },
-    publish: (id, date, link) => io().update('tasks', id, date ? {publishDate: date, publishLink: link || '', status: 'Completed'} : {publishDate: '', status: 'Ready'}),
-    comment: (id, text) => { const k = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); return io().update('tasks', id, {[`comments.${k}`]: {uid: S.me.id, name: S.me.name, text, at: now()}, lastComment: k}); },
+    comment: (id, text) => { const k = 'c' + key(), t = find(id); tell(Core.stages(t, S.users).flatMap(s => s.uids), 'comment', t, text.slice(0, 80)); return io().update('tasks', id, {[`comments.${k}`]: {uid: S.me.id, name: S.me.name, text, at: now()}, lastComment: k}); },
+    // Corrections belong to a round. When every one of a round is fixed, the next correction opens a new round.
+    fix(id, at, text) {
+      const t = find(id), l = Object.values(t.fixes || {}), last = Math.max(0, ...l.map(f => f.r)), open = l.some(f => f.r === last && !f.done), k = 'f' + key();
+      if (!open) tell(Core.stages(t, S.users).filter(s => s.col === 'Editing' || s.col === 'Thumbnail/Poster').flatMap(s => s.uids), 'fix', t, text.slice(0, 80));
+      return io().update('tasks', id, {[`fixes.${k}`]: {at, text, r: open ? last : last + 1, uid: S.me.id, name: S.me.name, on: now(), done: ''}, lastFix: k});
+    },
+    fixed: (id, k, on) => io().update('tasks', id, {[`fixes.${k}.done`]: on ? S.me.id : '', lastFix: k}),
+    dropFix: (id, k) => io().update('tasks', id, {[`fixes.${k}`]: io().DEL, lastFix: k}),
+    check: (id, k, on) => io().update('tasks', id, {[`checks.${k}`]: on}),
+    async savePlan(id, plan, date) { const t = find(id); await io().update('tasks', id, {plan, shootingDate: date, seen: {}, updatedAt: now()}); note('Shooting plan: {0}', [title(t)], id); tell(plan.who, 'shoot', {...t}, date); },
+    seenPlan: id => io().update('tasks', id, {[`seen.${S.me.id}`]: now()}),
+    // ---- gear, ideas, the bell
+    addGear: (name, kind) => io().create('gear', {name, kind, createdAt: now()}), dropGear: id => io().remove('gear', id),
+    book: b => io().create('bookings', {...b, uid: S.me.id, name: S.me.name, createdAt: now()}), unbook: id => io().remove('bookings', id),
+    async idea(text) { const id = await io().create('ideas', {uid: S.me.id, name: S.me.name, text, at: now(), state: 'new'}); tell([...S.holders('ideas'), ...bosses()], 'idea', {id: '', title: text.slice(0, 80)}); return id; },
+    setIdea: (id, state) => io().update('ideas', id, {state}), dropIdea: id => io().remove('ideas', id),
+    readNotices: () => Promise.all(S.notices.filter(n => !n.seen).map(n => io().update('notices', n.id, {seen: true}))),
     // ---- bin: moved to `trash`, never lost at once
-    bin: (col, item, title) => { if (S.isStaff) note(`মুছেছেন: ${title}`); return io().move(col, item.id, title); },
-    restore: x => { note(`ফিরিয়েছেন: ${x.title}`); return io().restore(x); },
+    bin: (col, item, title) => { note('Deleted: {0}', [title], item.id); return io().move(col, item.id, title); },
+    restore: x => { note('Brought back: {0}', [x.title], x.id); return io().restore(x); },
     // ---- portfolio, people, site
     addShow: (uid, title, link) => io().create('memberPortfolio', {uid, type: 'video', title, link, image: null, createdAt: now()}),
     editShow: (id, up) => io().update('memberPortfolio', id, up),
-    addSiteWork: w => io().create('portfolio', {...w, month: today().slice(0, 7), createdAt: now()}).then(() => note(`হোম পেজে কাজ: ${w.title}`)),
+    addSiteWork: w => io().create('portfolio', {...w, month: today().slice(0, 7), createdAt: now()}).then(() => note('Added to Our Work: {0}', [w.title])),
     editSiteWork: (id, up) => io().update('portfolio', id, up),
     saveProfile(uid, up) { const u = S.user(uid); if (up.name && u.name && up.name !== u.name) up.aliases = [...new Set([...(u.aliases || []), u.name])]; return io().update('users', uid, up); },
-    setMember: (uid, up, text) => { note(text); return io().update('users', uid, up); },
+    setMember: (uid, up, k) => { note(k, [name(uid)]); return io().update('users', uid, up); },
     async orderPeople(ids) { await Promise.all(ids.map((id, i) => S.user(id).sortOrder === i + 1 ? 0 : io().update('users', id, {sortOrder: i + 1}))); },
-    saveText: (k, v) => S.saveSettings(k.includes('.') ? {texts: {...S.raw.texts, [k]: v}} : {[k]: v}, 'সাইটের লেখা বদলেছেন'),
-    saveSettings: (up, text) => { note(text); return io().saveSettings(up); }
+    // English words are kept beside the Bangla ones, so the old site goes on showing what it showed.
+    saveText: (k, v, lang = Lang.now) => S.saveSettings(lang === 'en' ? {texts: {...S.raw.texts, ['en:' + k]: v}} : k.includes('.') ? {texts: {...S.raw.texts, [k]: v}} : {[k]: v}, 'Changed the words of the site'),
+    saveSettings: (up, k, v) => { note(k, v); return io().saveSettings(up); }
   });
   return S;
 })();
