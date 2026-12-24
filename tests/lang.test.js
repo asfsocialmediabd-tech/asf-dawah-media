@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const read = f => fs.readFileSync(path.join(__dirname, '..', 'new', f), 'utf8'), BN = vm.runInNewContext(read('bn.js') + ';BN');
 test('every T(...) and N(...) sentence is in bn.js', () => {
   const miss = new Set();
-  for (const f of ['pages.js', 'entry.js', 'production.js', 'tools.js', 'admin.js', 'app.js']) {
+  for (const f of ['pages.js', 'entry.js', 'production.js', 'people.js', 'plan.js', 'gear.js', 'tools.js', 'admin.js', 'app.js']) {
     const s = read(f);
     for (const m of s.matchAll(/\bT\('((?:[^'\\]|\\.)*)'/g)) if (!(m[1] in BN)) miss.add(f + ': ' + m[1]);
     for (const m of s.matchAll(/\bN\([^()]*(?:\([^()]*\))?[^()]*, '(\w+)'\)/g)) if (!('#' + m[1] in BN)) miss.add(f + ': #' + m[1]);

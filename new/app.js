@@ -12,7 +12,7 @@ function page() {
   else if (S.auth === 'wait') p = 'splash';
   else if (S.auth !== 'in') p = {new: 'finish', pending: 'pending'}[S.auth] || 'login';
   else if (p === 'admin' && !isDesk()) p = 'work';
-  if (['monthly', 'mine', 'member', 'admin'].includes(p) && /\d{4}-\d\d$/.test(id)) for (const n of [0, -1]) S.io.loadMonth(Core.addMonths(ymOf(id), n));
+  if (['monthly', 'mine', 'memberwork', 'admin'].includes(p) && /\d{4}-\d\d$/.test(id)) for (const n of [0, -1]) S.io.loadMonth(Core.addMonths(ymOf(id), n));
   return {p, id};
 }
 V.splash = () => `<div class="splash">${logo()}</div>`;
@@ -23,7 +23,7 @@ function render(enter) {
   document.title = `${T(TITLES[p] || 'Team login')} | Dawah Media${CONFIG.demo ? ' sample' : ''}`;
   const kept = {}; app.querySelectorAll('[data-keep]').forEach(e => kept[e.dataset.keep] = e.scrollLeft);
   paint(); const body = V[p](id), bar = NAV();
-  app.innerHTML = p === 'admin' ? body : INSIDE(p) ? H`<div class="app p-${p}"><nav class="rail" aria-label="Main menu"><a class="bl" href="#home" aria-label="Home page">${logo()}</a>${bar.map(([k, n, i]) => `<a href="#${k}" class="k-${k}" ${k === on ? 'aria-current="page"' : ''}>${ic(i)}<span>${esc(n)}</span></a>`).join('')}<a href="#more" class="k-more" ${on === 'more' ? 'aria-current="page"' : ''}>${ic('more')}<span>More</span></a><div class="end"><a class="me" href="#profile">${av(S.me.id)}<span>${esc(S.me.name)}<small>${esc(Core.show(S.me.designation))}</small></span></a></div></nav><main><div class="bar noprint"><a class="gs" href="#search">${ic('find')}<span>Search everything</span></a>${bell()}${langBtn()}${themeBtn()}</div>${CONFIG.demo ? as() : ''}${body}</main></div>` : body + liveBar();
+  app.innerHTML = p === 'admin' ? body : INSIDE(p) ? H`<div class="app p-${p}"><nav class="rail" aria-label="Main menu"><a class="bl" href="#home" aria-label="Home page">${logo()}</a>${bar.map(([k, n, i]) => `<a href="#${k}" class="k-${k}" ${k === on ? 'aria-current="page"' : ''}>${ic(i)}<span>${esc(n)}</span></a>`).join('')}<a href="#more" class="k-more" ${on === 'more' ? 'aria-current="page"' : ''}>${ic('more')}<span>More</span></a><div class="end"><a class="me" href="#profile">${av(S.me.id)}<span>${esc(nm(S.me))}<small>${esc(Core.show(S.me.designation))}</small></span></a></div></nav><main><div class="bar noprint"><a class="gs" href="#search">${ic('find')}<span>Search everything</span></a>${bell()}${langBtn()}${themeBtn()}</div>${CONFIG.demo ? as() : ''}${body}</main></div>` : body + liveBar();
   app.classList.toggle('in', !!enter);
   for (const [k, v] of Object.entries(U.typed)) { const el = document.getElementById(k); if (el && !el.readOnly && el.type !== 'file') el.value = v; }
   app.querySelectorAll('.grow').forEach(grow); app.querySelectorAll('details[data-d]').forEach(e => { if (U.od.has(e.dataset.d)) e.open = true; else if (U.oc.has(e.dataset.d)) e.open = false; });
@@ -75,12 +75,12 @@ const val = id => (document.getElementById(id)?.value || '').trim();
 const link1 = u => !u || Core.link(u) || (toast(T('The link must begin with https://')), false);
 
 // Each action gets (value, click). Returning 1 means the page need not be drawn again.
-const A = {
+Object.assign(A, {
   undo: () => { const u = undo; $('#toast').hidden = true; u?.(); return 1; },
   sound: () => Sound.toggle(), theme: () => { U.theme = isDark() ? 'light' : 'dark'; keep('dm-theme', U.theme); setTheme(); }, lang: () => { Lang.set(Lang.now === 'en' ? 'bn' : 'en'); closeList(); S.changed(); },
-  nasheed: () => { const link = S.raw.nasheedLink; Sound.playSong(async () => link || (await S.io.nasheed())).then(() => render(), e => toast(CONFIG.demo ? T('Your nasheed will play here') : why(e))); return 1; },
+  nasheed: () => { Sound.song ? Sound.quiet() : songNow(); render(); return 1; }, nextsong: () => { songNow(1); return 1; },
   as: v => { S.io.as(v); U.d = fresh(); U.live = 0; U.typed = {}; go('work'); return 1; }, play: () => { toast(T('On the real site the video plays here')); return 1; },
-  filter: v => U.filter = v, wk: v => U.wk = v, day: v => U.day = v, deep: () => { U.deep = 1; for (let i = 2; i < 13; i++) S.io.loadMonth(Core.addMonths(today().slice(0, 7), -i)); }, print: () => { CONFIG.demo ? toast(T('On the real site the PDF is made here')) : print(); return 1; },
+  filter: v => U.filter = v, vv: v => U.vv = v, vt: v => U.vt = v, allcats: () => U.ac = !U.ac, grid: () => U.grid = !U.grid, wk: v => U.wk = v, day: v => U.day = v, deep: () => { U.deep = 1; for (let i = 2; i < 13; i++) S.io.loadMonth(Core.addMonths(today().slice(0, 7), -i)); }, print: () => { CONFIG.demo ? toast(T('On the real site the PDF is made here')) : print(); return 1; },
   // own work
   pick: v => { U.pick = U.pick === v ? '' : v; }, cat: v => { Object.assign(U.d, {cat: v, catSet: 1}); U.pick = ''; }, qty: v => { const l = lines(); U.d.qty = Math.min(999, Math.max(1, (l[0]?.qty || U.d.qty) + +v)); if (l.length === 1) { U.typed['q-t'] = l[0].title; } }, date: v => { Object.assign(U.d, {date: v, dateSet: 1}); U.pick = ''; }, flip: () => { const l = lines(), done = (l[0]?.status || U.d.status) === 'Completed'; U.d.status = done ? 'Ongoing' : 'Completed'; if (l.length === 1) U.typed['q-t'] = l[0].title + (l[0].qty > 1 ? ` x${l[0].qty}` : ''); },
   plat: v => { const now = U.d.platSet ? U.d.plat : lines()[0]?.plat || []; U.d.plat = toggle(now, v); U.d.platSet = 1; }, eplat: v => U.e.plat = toggle(U.e.plat, v),
@@ -99,15 +99,15 @@ const A = {
   fixed: (v, e) => { const [id, k] = v.split('|'), on = !S.tasks.find(t => t.id === id).fixes[k].done; if (on) cheer(e); run(S.fixed(id, k, on), ''); return 1; }, dropfix: v => { const [id, k] = v.split('|'), f = S.tasks.find(t => t.id === id).fixes[k]; run(S.dropFix(id, k), T('Deleted'), () => S.io.update('tasks', id, {[`fixes.${k}`]: f, lastFix: k})); return 1; },
   check: v => { const [id, k] = v.split('|'); run(S.check(id, k, !S.tasks.find(t => t.id === id).checks?.[k]), ''); return 1; }, unlink: v => { const [id, i] = v.split('|'), t = S.tasks.find(t => t.id === id); run(S.setCell(id, 'links', t.links.filter((_, j) => j !== +i)), T('Deleted'), x => x()); return 1; },
   planon: v => { const t = S.tasks.find(t => t.id === v), p = t.plan || {}; U.plan = {id: v, date: t.shootingDate || '', time: p.time || '', place: p.place || '', note: p.note || '', gear: p.gear || [], who: p.who || [...new Set(state(t).st.filter(s => ['Direction', 'Camera', 'Light', 'With Assigned'].includes(s.col)).flatMap(s => s.uids))]}; }, planoff: () => { U.plan = null; }, plwho: v => { U.plan.who = toggle(U.plan.who, v); }, plgear: v => { U.plan.gear = toggle(U.plan.gear, v); }, seenplan: v => { run(S.seenPlan(v), T('Thank you, everybody can see that')); return 1; },
-  // equipment, ideas, the bell
-  dropgear: v => { run(S.dropGear(v), T('Deleted')); return 1; }, unbook: v => { run(S.unbook(v), T('Given back')); return 1; }, idea: v => { const [id, k] = v.split('|'); run(S.setIdea(id, S.ideas.find(i => i.id === id).state === k ? 'new' : k), ''); return 1; }, dropidea: v => { run(S.dropIdea(v), T('Deleted')); return 1; }, clearnews: () => { run(Promise.all(S.notices.map(n => S.io.remove('notices', n.id))), ''); return 1; },
+  // ideas, the bell
+  idea: v => { const [id, k] = v.split('|'); run(S.setIdea(id, S.ideas.find(i => i.id === id).state === k ? 'new' : k), ''); return 1; }, dropidea: v => { run(S.dropIdea(v), T('Deleted')); return 1; }, clearnews: () => { run(Promise.all(S.notices.map(n => S.io.remove('notices', n.id))), ''); return 1; },
   // portfolio
-  pin: v => { const s = S.shows.find(s => s.id === v); run(S.editShow(v, {pin: !s.pin}), s.pin ? T('Star removed') : T('It will be shown first')); return 1; }, delshow: v => { const s = S.shows.find(s => s.id === v); bin('memberPortfolio', s, s.title); return 1; },
+  pin: v => { const s = S.shows.find(s => s.id === v); run(S.editShow(v, {pin: s.pin ? 0 : Date.now()}), s.pin ? T('Star removed') : T('It will be shown first')); return 1; }, delshow: v => { const s = S.shows.find(s => s.id === v); bin('memberPortfolio', s, s.title); return 1; },
   // reports
   repcopy: v => { const m = S.month(v), ids = Object.keys(m.members).sort((a, b) => m.members[b].total - m.members[a].total), line = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${Core.show(c)} ${nf(n)}`).join(', '); navigator.clipboard?.writeText(`${txt('title')}, ${Core.monthName(v)}\n${T('Total')}: ${nf(m.total)}\n${line(m.cats)}\n\n` + ids.map(k => `${nameOf(k)}: ${nf(m.members[k].total)} (${line(m.members[k].cats)})`).join('\n')).then(() => toast(T('Copied. Paste it anywhere.')), () => toast(why())); return 1; },
   monthbook: v => { book(`dawah-media-${v}`, monthSheets(v)); return 1; }, mybook: v => { const [id, d] = v.split('|'); book(`${nameOf(id).replace(/[^\p{L}\p{N}]+/gu, '-')}-${d}`, [[Core.isDate(d) ? Core.day(d) : Core.monthName(d), workRows(S.rows.filter(r => r.uid === id && r.done && (Core.isDate(d) ? r.date === d : r.month === d)))]]); return 1; },
   // admin
-  member: v => { const u = S.user(v), on = !u.approved; run(S.setMember(v, {approved: on, blocked: !on}, on ? 'Approved: {0}' : 'Entry closed: {0}'), on ? T('{0} is in the team now', u.name) : T('Entry is closed for {0}', u.name), () => S.setMember(v, {approved: !on, blocked: !!u.blocked}, 'Taken back: {0}')); return 1; },
+  member: v => { const u = S.user(v), on = !u.approved; run(S.setMember(v, {approved: on, blocked: !on}, on ? 'Approved: {0}' : 'Login blocked: {0}'), on ? T('{0} can log in now', nm(u)) : T('{0} cannot log in now. The old work is kept.', nm(u)), () => S.setMember(v, {approved: !on, blocked: !!u.blocked}, 'Taken back: {0}')); return 1; },
   moveup: v => { const l = S.people.map(u => u.id), i = l.indexOf(v); if (i > 0) { [l[i - 1], l[i]] = [l[i], l[i - 1]]; run(S.orderPeople(l)); } return 1; },
   colsw: v => { const all = Core.sheetCols(S.settings), hide = all.filter(c => !c.on).map(c => c.k); settings({sheetHide: toggle(hide, v)}, 'Changed the columns of the sheet'); return 1; }, colup: v => { settings({sheetOrder: raise(Core.sheetCols(S.settings).map(c => c.k), +v)}, 'Changed the columns of the sheet'); return 1; },
   coldel: v => { const x = v[0] === 'x', k = x ? 'sheetExtra' : 'sheetColumns', old = S.settings[k] || []; run(S.saveSettings({[k]: old.filter(c => (x ? c.k : c) !== v.slice(2))}, 'Changed the columns of the sheet'), T('Column removed. Its data is kept.'), () => S.saveSettings({[k]: old}, 'Changed the columns of the sheet')); return 1; },
@@ -115,7 +115,10 @@ const A = {
   sw: v => { settings({homeShow: {...S.settings.homeShow, [v]: !S.settings.homeShow[v]}}, 'Changed the home page'); return 1; }, flag: v => { const on = v === 'needFinal' ? S.settings.needFinal === false : !S.settings[v]; settings({[v]: on}, 'Changed a setting: {0}', [v]); return 1; }, menusw: v => { settings({menuHide: toggle(S.settings.menuHide, v)}, 'Changed the menu'); return 1; },
   scene: v => { settings({heroScene: v}, 'Changed the home page'); return 1; }, homeup: v => { settings({homeOrder: raise(S.settings.homeOrder, +v)}, 'Changed the home page'); return 1; }, palette: v => { settings({look: JSON.parse(v)}, 'Changed the colours'); return 1; },
   clearimg: v => { const old = {[v]: S.raw[v], ...(v === 'siteLogo' ? {siteLogoLight: S.raw.siteLogoLight || ''} : {})}; run(S.saveSettings(Object.fromEntries(Object.keys(old).map(k => [k, ''])), 'Changed a picture'), T('The first one is back'), () => S.saveSettings(old, 'Changed a picture')); return 1; },
-  clearsong: () => { run(S.saveSettings({nasheed: '', nasheedLink: ''}, 'Changed the nasheed'), T('Removed')); return 1; },
+  // the file itself goes a little later, so that Undo still finds it
+  songdel: v => { const old = S.settings.songs, x = old[+v]; Sound.quiet(); run(songs(old.filter((_, i) => i !== +v)), T('“{0}” removed', x.n), () => songs(old)); if (!x.link) setTimeout(() => { if (!S.settings.songs.some(y => y.k === x.k)) S.io.dropNasheed(x.k).catch(() => {}); }, 9000); return 1; }, songup: v => { run(songs(raise(S.settings.songs, +v)), T('Saved')); return 1; },
+  // what is given to one person by name
+  grant: v => { const [p, u] = v.split('|'); settings({grants: {...S.raw.grants, [p]: toggle(S.settings.grants[p] || [], u)}}, 'Changed a special duty'); return 1; }, offday: v => { settings({offDays: toggle(S.settings.offDays, +v)}, 'Changed a setting: {0}', ['offDays']); return 1; }, medit: v => { U.me = v; U.typed = {}; },
   itemup: v => { const [k, i] = v.split('|'); settings({[k]: raise(S.settings[k], +i)}, 'Changed the order of a list'); return 1; }, linkdel: v => { const [k, i] = v.split('|'), old = S.settings[k]; run(S.saveSettings({[k]: old.filter((_, j) => j !== +i)}, 'Removed from a list: {0}', [old[i].name]), T('Deleted'), () => S.saveSettings({[k]: old}, 'Taken back: {0}', [old[i].name])); return 1; },
   perm: v => { const [k, p] = v.split('|'), r = S.settings.roles[k]; roleSet(k, {can: toggle(r.can, p)}, 'Changed what a role may do: {0}', [r.name]); return 1; }, delrole: v => { const r = S.settings.roles[v]; if (S.users.some(u => u.role === v)) toast(T('First give the people of this role another role')); else run(S.saveSettings({roles: {...S.raw.roles, [v]: {...S.raw.roles[v], off: true}}}, 'Deleted: {0}', [r.name]), T('Deleted'), () => S.saveSettings({roles: {...S.raw.roles, [v]: {...S.raw.roles[v], off: false}}}, 'Taken back: {0}', [r.name])); return 1; },
   selall: v => { const l = v ? v.split('|') : []; U.sel = l.every(i => U.sel.includes(i)) ? [] : l; }, moreall: () => U.more = 1, bulkdel: async () => { const l = [...U.sel], n = l.length; U.sel = []; await run((async () => { for (const i of l) await S.bin('tasks', {id: i}, Core.cleanTitle(S.tasks.find(t => t.id === i)?.title)); })(), T('{0} moved to the trash', nf(n)), async () => { for (const i of l) await S.restore(S.trash.find(x => x.id === i)); }); return 1; },
@@ -127,7 +130,11 @@ const A = {
   // account
   google: () => { U.err = ''; S.io.google().then(() => go('work'), e => { if (!/popup-closed|cancelled/.test(e.code)) { U.err = why(e); render(); } }); return 1; },
   newpass: () => { run(S.io.forgot(S.account?.email), T('The link for a new password is in your email')); return 1; }, logout: () => { S.io.logout(); return 1; }
-};
+});
+const songs = l => S.saveSettings({songs: l, ...(l.length ? {} : {nasheed: '', nasheedLink: ''})}, 'Changed the nasheed');
+const songNow = next => Sound.playSong(S.settings.songs, async x => x.link || S.io.nasheed(x.k), next).then(() => render(), e => toast(CONFIG.demo ? T('Your nasheed will play here') : why(e)));
+// A name in one language, kept beside the stored name. The stored name never changes, so old work stays where it is.
+const dictUp = (n, up) => ({dict: {...S.raw.dict, [n]: {...S.raw.dict?.[n], ...up}}});
 const goMonth = ym => { U.pm = ym; U.more = 0; if (ym !== 'all') { S.io.loadMonth(ym); } else S.io.loadAll?.(); };
 const raise = (l, i) => { l = [...l]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; return l; };
 const roleSet = (k, up, text, v) => settings({roles: {...S.raw.roles, [k]: {...Core.ROLES[k], ...S.raw.roles?.[k], ...up}}}, text, v);
@@ -166,12 +173,12 @@ document.addEventListener('input', e => {
   if (t.id === 'p-x') redo('p-n', pasteNote(readPaste(t.value)));
   if (U.plan && {'pl-d': 1, 'pl-h': 1, 'pl-p': 1, 'pl-n': 1}[t.id]) { U.plan[{'pl-d': 'date', 'pl-h': 'time', 'pl-p': 'place', 'pl-n': 'note'}[t.id]] = t.value; delete U.typed[t.id]; }
   if (t.dataset.look) { U.lookNow = {...Core.LOOK, ...S.raw.look, ...U.lookNow, [t.dataset.look]: t.value}; for (const [n, v] of Object.entries(Core.look(U.lookNow))) document.documentElement.style.setProperty(n, v); }
-  if (['m-q', 'p-q', 's-l', 'al-q', 'd-q', 'g-q'].includes(t.id)) render();
+  if (['m-q', 'p-q', 's-l', 'al-q', 'd-q', 'g-q', 'gq'].includes(t.id)) render();
 });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
   if (t.id === 'q-d' && Core.isDate(t.value) && t.value <= today()) { Object.assign(U.d, {date: t.value, dateSet: 1}); U.pick = ''; delete U.typed['q-d']; render(); }
-  if (['b-g', 'b-f', 'b-t', 'pl-d'].includes(t.id)) render();
+  if (t.id === 'pl-d') render();
   if ('pm' in d) { goMonth(t.value); render(); } if ('pw' in d) { U.pw = t.value; render(); }
   if (d.cell) cell(t);
   if (d.rowcat) { const x = S.tasks.find(y => y.id === d.rowcat), was = {category: x.category || '', productionType: x.productionType || ''}; run(S.patchWork(x.id, {category: t.value, productionType: t.value}), T('Category is now {0}', Core.show(t.value)), () => S.patchWork(x.id, was)); }
@@ -179,22 +186,31 @@ document.addEventListener('change', e => {
   if (d.txt) { const [lang, k] = d.txt.split('|'), old = Core.text(S.raw, k, lang); delete U.typed[t.id]; run(S.saveText(k, t.value.trim(), lang), T('Saved'), () => S.saveText(k, old, lang)); }
   if (d.look) { const old = S.raw.look || {}; U.lookNow = null; run(S.saveSettings({look: {...Core.LOOK, ...old, [d.look]: t.value}}, 'Changed the colours'), T('Saved'), () => S.saveSettings({look: {...Core.LOOK, ...old}}, 'Changed the colours')); }
   if (d.upload) takeImage(t);
-  if ('song' in d && t.files[0]) { const f = t.files[0]; if (f.size > 7e5) toast(T('The file must be under 700 KB. Make it smaller or give a link.')); else { const x = new FileReader(); x.onload = () => run(S.io.saveNasheed(x.result).then(() => S.saveSettings({nasheed: 'file', nasheedLink: ''}, 'Changed the nasheed')), T('The nasheed is on the home page')); x.readAsDataURL(f); } }
-  if (d.songlink !== undefined && link1(t.value.trim())) settings({nasheed: t.value.trim() ? 'link' : '', nasheedLink: t.value.trim()}, 'Changed the nasheed');
-  if (d.cn) { const names = {...S.raw.sheetNames}, v = t.value.trim(); v ? names[d.cn] = v : delete names[d.cn]; settings({sheetNames: names}, 'Changed the columns of the sheet'); }
-  if (d.rn) roleSet(d.rn, {name: t.value.trim() || S.settings.roles[d.rn].name}, 'Changed the name of a role');
+  if ('song' in d && t.files.length) addSongs([...t.files]);
+  if (d.nm) { const i = d.nm.indexOf('|'), lang = d.nm.slice(0, i), n = d.nm.slice(i + 1), old = S.raw.dict?.[n]?.[lang] || ''; run(S.saveSettings(dictUp(n, {[lang]: t.value.trim()}), 'Changed a name: {0}', [n]), T('Saved'), () => S.saveSettings(dictUp(n, {[lang]: old}), 'Taken back: {0}', [n])); }
+  if (d.own) { const [id, k] = d.own.split('|'), x = S.tasks.find(y => y.id === id), v = t.value.trim(); delete U.typed[t.id]; if (v && v !== x[k]) { const was = x[k]; run(S.patchWork(id, {[k]: v}), T('Saved'), () => S.patchWork(id, {[k]: was})); } else t.value = x[k]; }
+  if ('keeper' in d) run(S.setKeeper(t.value), t.value ? T('{0} keeps the equipment now', nameOf(t.value)) : T('Saved'));
+  if ('board2' in d) { delete U.typed[t.id]; const old = S.board?.text || ''; run(S.saveBoard(t.value.trim()), T('Saved'), () => S.saveBoard(old)); }
+  if (d.itcond) { const [id, k] = d.itcond.split('|'); giveBack(id, [+k], t.value); }
+  const pic1 = ('shot' in d && [560, 9e4]) || ('design' in d && [640, 1e5]); if (pic1 && t.files[0]) { const f = t.files[0]; Promise.all([sized(f, ...pic1), 'design' in d ? sized(f, 1600, 85e4) : '']).then(([a, b]) => { U.photo = a; U.big = b; render(); }, () => toast(T('The picture could not be opened'))); }
+  if (d.cn) { const old = S.raw.sheetNames?.[d.cn], was = typeof old === 'string' ? {en: /[\u0980-\u09FF]/.test(old) ? '' : old, bn: old} : old || {}; settings({sheetNames: {...S.raw.sheetNames, [d.cn]: {en: '', bn: '', ...was, [Lang.now]: t.value.trim()}}}, 'Changed the columns of the sheet'); }
+  if (d.rn && t.value.trim()) settings(dictUp(S.settings.roles[d.rn].name, {[Lang.now]: t.value.trim()}), 'Changed the name of a role');
   if (d.work) { const [i, k] = d.work.split('|'); if (t.value.trim()) run(S.editSiteWork(i, {[k]: t.value.trim()}), T('Saved')); }
   if ('fm' in d) { U.fm = t.value; U.sel = []; render(); }
   if (d.pick) { U.sel = toggle(U.sel, d.pick); render(); }
   if ('bulk' in d && t.value) { const l = U.sel.map(i => S.tasks.find(x => x.id === i)), was = l.map(x => ({category: x.category || '', productionType: x.productionType || ''})), v = t.value; U.sel = []; run(Promise.all(l.map(x => S.patchWork(x.id, {category: v, productionType: v}))), T('{0}: category is now {1}', N(l.length, 'work'), Core.show(v)), () => Promise.all(l.map((x, i) => S.patchWork(x.id, was[i])))); }
   if (d.role) { const u = S.user(d.role), old = u.role; run(S.setMember(d.role, {role: t.value}, 'Changed the role of {0}'), T('Role changed'), () => S.setMember(d.role, {role: old}, 'Changed the role of {0}')); }
-  if (d.ap) settings({approvers: {...S.settings.approvers, [d.ap]: t.value}}, 'Changed who gives the ticks');
-  if ('file' in d && t.files[0]) shrink(t.files[0]).then(src => { U.photo = src; render(); }, () => toast(T('The picture could not be opened')));
+  if (d.ap) settings({approvers: {...S.settings.approvers, [d.ap]: t.value}}, 'Changed who approves');
+  if ('file' in d && t.files[0]) shrink(t.files[0], 0, 640).then(src => { U.photo = src; render(); }, () => toast(T('The picture could not be opened')));
 });
 // Pictures are made small before saving. A portrait is cut square; a logo keeps its shape and its clear background.
-const shrink = (f, whole) => new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(f); i.onload = () => { const c = document.createElement('canvas'), x = c.getContext('2d'); if (whole) { const k = Math.min(1, 420 / Math.max(i.width, i.height)); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); x.drawImage(i, 0, 0, c.width, c.height); } else { const s = Math.min(i.width, i.height); c.width = c.height = 260; x.drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, 260, 260); } URL.revokeObjectURL(u); ok(whole ? c.toDataURL('image/webp', .92) : c.toDataURL('image/jpeg', .82)); }; i.onerror = no; i.src = u; });
+async function addSongs(l) {
+  const big = l.filter(f => f.size > 7e5), ok = l.filter(f => f.size <= 7e5), typed = val('so-n'); if (big.length) toast(T('Each file must be under 700 KB. Make it smaller or give a link.')); if (!ok.length) return; delete U.typed['so-n'];
+  await run((async () => { const add = []; for (const f of ok) { const src = await new Promise((y, n) => { const x = new FileReader(); x.onload = () => y(x.result); x.onerror = n; x.readAsDataURL(f); }), k = 'nasheed-' + Date.now().toString(36) + add.length; await S.io.saveNasheed(k, src); add.push({k, n: ok.length === 1 && typed || f.name.replace(/\.[^.]+$/, ''), link: ''}); } await songs([...S.settings.songs, ...add]); })(), T('The nasheed is on the home page')); render();
+}
+const shrink = (f, whole, side = 260) => new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(f); i.onload = () => { const c = document.createElement('canvas'), x = c.getContext('2d'); if (whole) { const k = Math.min(1, 420 / Math.max(i.width, i.height)); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); x.drawImage(i, 0, 0, c.width, c.height); } else { const s = Math.min(i.width, i.height); const z = c.width = c.height = Math.min(side, s); x.drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, z, z); } URL.revokeObjectURL(u); ok(whole ? c.toDataURL('image/webp', .92) : c.toDataURL('image/jpeg', .82)); }; i.onerror = no; i.src = u; });
 
-const F = {
+Object.assign(F, {
   async add() {
     const typed = U.typed['q-t'], list0 = lines(), url = val('q-l'), dup = doubles(list0); if (!list0.length) { toast(T('Write the name of the work')); return $('#q-t').focus(); }
     if (!link1(url)) return; if (dup.some(d => d.hit.how === 'like')) return toast(T('First say if it is the same work'));
@@ -214,20 +230,25 @@ const F = {
   async fix(id) { const t = val('fx-t'), a = val('fx-a'); if (!t) return; delete U.typed['fx-t']; delete U.typed['fx-a']; $('#fx-t').value = $('#fx-a').value = ''; await run(S.fix(id, Core.en(a), t), ''); $('#fx-a')?.focus(); },
   async plan(id) { const p = U.plan; if (!p.date) return; const {id: _, date, ...x} = p; if (await run(S.savePlan(id, x, date), T('Saved. Everyone on it is told.'))) { U.plan = null; render(); } },
   async idea() { const t = val('i-t'); if (!t) return; delete U.typed['i-t']; $('#i-t').value = ''; cheer(); await run(S.idea(t), T('Your idea is sent')); },
-  async gear() { const n = val('g-n'), k = val('g-k'); U.typed = {}; await run(S.addGear(n, k), T('Saved')); render(); },
-  async book() { const b = {gear: val('b-g'), from: val('b-f'), to: val('b-t') < val('b-f') ? val('b-f') : val('b-t'), why: val('b-w')}; if (clash(b.gear, b.from, b.to)) return toast(T('Already taken on these days')); U.typed = {}; await run(S.book(b), T('It is yours for these days'), id => S.unbook(id)); render(); },
-  async show(id) { const l = val('s-l'); if (!Core.youtube(l)) return toast(T('Give the link of a YouTube video')); if (await run(S.addShow(id, val('s-t'), l), T('Added to the page'))) { cheer(); go('member-' + id); } },
-  async profile(id) { if (await run(S.saveProfile(id, {name: val('f-n'), designation: val('f-r'), bio: val('f-b'), ...(U.photo ? {photo: U.photo} : {})}), T('Saved'))) go('member-' + id); },
-  addlink(k) { const name = val('ln-' + k), url = val('lu-' + k); if (!link1(url)) return; U.typed = {}; settings({[k]: [...(S.settings[k] || []), {name, url}]}, 'Added to a list: {0}', [name]); },
+  async profile(id) {
+    // a position is written in the language of the page; the stored name stays when it is a known one
+    const pos = val('f-r'), known = [S.user(id).designation, ...S.settings.jobs, ...S.users.map(u => u.designation)].find(j => j && [j, Core.nameIn('en', j), Core.nameIn('bn', j)].includes(pos)), up = {name: val('f-n'), nameBn: val('f-nb'), designation: known || pos, bio: val('f-b'), ...(U.photo ? {photo: U.photo} : {})};
+    if ($('#f-s')) { const v = Core.slugify(val('f-s')); if (v !== S.slugs().get(id)) { if ([...S.slugs()].some(([u, x]) => u !== id && x === v)) return toast(T('Somebody else has this short name')); up.slug = v; } }
+    if (await run(S.saveProfile(id, up), T('Saved'))) go(mURL(id));
+  },
+  async meeting(id) { const m = {title: val('mt-t'), date: val('mt-d'), time: val('mt-h'), place: val('mt-p'), agenda: val('mt-a'), decisions: val('mt-c')}; if (await run(S.saveMeeting(id, m), T('Saved'))) { U.me = ''; U.typed = {}; render(); } },
+  async songlink() { const l = val('so-l'); if (!link1(l)) return; const n = val('so-n') || T('Nasheed'); U.typed = {}; await run(songs([...S.settings.songs, {k: 'l' + Date.now().toString(36), n, link: l}]), T('The nasheed is on the home page')); render(); },
+  addlink(k) { const name = val('ln-' + k), bn = val('lb-' + k), url = val('lu-' + k); if (!link1(url)) return; U.typed = {}; settings({[k]: [...(S.settings[k] || []), {name, url}], ...(bn ? dictUp(name, {en: name, bn}) : {})}, 'Added to a list: {0}', [name]); },
   newrole() { const name = val('a-role'); if (!name) return; delete U.typed['a-role']; $('#a-role').value = ''; roleSet('r' + Date.now().toString(36), {name, can: [], off: false}, 'Added a role: {0}', [name]); },
   async sitework() { const u = val('w-u'); if (!link1(u)) return; if (await run(S.addSiteWork({title: val('w-t'), url: u, category: val('w-c'), popular: true}), T('Saved'))) { U.typed = {}; render(); } },
-  additem(k) { const t = val('a-' + k); if (!t) return; if (S.settings[k].includes(t)) return toast(T('It is already there')); delete U.typed['a-' + k]; $('#a-' + k).value = ''; settings({[k]: [...S.settings[k], t]}, 'Added to a list: {0}', [t]); },
+  // The old site shows the stored name: Bangla for the kinds of work, English for the rest. Both names are kept.
+  additem(k) { const en = val('a-' + k), bn = val('b-' + k), t = k === 'portfolioCategories' ? bn : en; if (!en || !bn) return; if (S.settings[k].some(x => [Core.nameIn('en', x), Core.nameIn('bn', x), x].some(n => [en, bn].includes(n)))) return toast(T('It is already there')); for (const x of ['a-', 'b-']) { delete U.typed[x + k]; $('#' + x + k).value = ''; } settings({[k]: [...S.settings[k], t], ...dictUp(t, {en, bn})}, 'Added to a list: {0}', [t]); },
   addcol() { const n = val('ac-n'), type = val('ac-t'); if (!n) return; U.typed = {}; if (type === 'people') { if (S.settings.sheetColumns.includes(n)) return toast(T('It is already there')); return settings({sheetColumns: [...S.settings.sheetColumns, n]}, 'Changed the columns of the sheet'); } settings({sheetExtra: [...(S.settings.sheetExtra || []), {k: 'e' + Date.now().toString(36), n, type}]}, 'Changed the columns of the sheet'); },
   login: () => enter(() => S.io.login(val('l-e'), $('#l-p').value), 'work'),
   forgot: () => enter(() => S.io.forgot(val('l-e')).catch(e => { if (e.code !== 'auth/user-not-found') throw e; }), '', () => U.sent = 1),
   signup: () => CONFIG.demo ? (toast(T('Sent. Waiting for approval.')), go('login')) : enter(() => S.io.signup(val('l-e'), $('#l-p').value, {name: val('l-n'), designation: val('l-r')}), 'work'),
   finish: () => enter(() => S.io.finish({name: val('l-n'), designation: val('l-r')}), 'work'), none: () => 0
-};
+});
 async function enter(job, to, then) { const b = $('form button:not([type=button])'); b.disabled = true; try { await job(); U.err = ''; then?.(); if (to) go(to); else render(1); } catch (e) { U.err = why(e); render(); } }
 document.addEventListener('submit', e => { e.preventDefault(); F[e.target.dataset.f]?.(e.target.dataset.id); });
 
@@ -240,16 +261,18 @@ document.addEventListener('pointerdown', e => { if (list && !e.target.closest('#
 
 let where = location.hash;
 function arrive() {
-  const {p, id} = route(); closeList(); if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.hist = null; if (p !== 'member' || !where.includes(id.split('-')[0]) || !U.day?.startsWith(ymOf(id))) U.day = ''; where = location.hash; }
+  const {p, id} = route(); closeList(); if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.hist = null; U.day = ''; U.play = U.big = U.why = U.pe = U.me = U.bm = ''; U.allnotes = 0; where = location.hash; }
   U.d = fresh(p === 'add' && Core.isDate(id) && id <= today() ? id : today()); if (p === 'edit') U.e = {}; U.sel = []; U.more = 0; U.pick = ''; U.paste = 0;
-  if (p === 'notices' && S.isIn) { U.fresh = new Set(S.notices.filter(n => !n.seen).map(n => n.id)); S.readNotices().catch(() => {}); }
+  if (p === 'notices' && S.isIn) { keep('dm-due', dueKey()); U.fresh = new Set(S.notices.filter(n => !n.seen).map(n => n.id)); S.readNotices().catch(() => {}); }
   if (p !== 'home') Sound.quiet(); if (!['home', 'works', 'team', 'login', 'signup', 'forgot', 'video'].includes(p)) U.live = 0;
   const draw = () => { render(1); scrollTo(0, 0); };
   document.startViewTransition && !calm.matches && !document.hidden ? document.startViewTransition(draw).ready.catch(() => {}) : draw();
 }
-addEventListener('hashchange', arrive);
+addEventListener('hashchange', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); arrive(); });
 // The home picture follows the pointer a little, layer by layer.
 addEventListener('pointermove', e => { const h = $('.hero') || $('.gart'); if (!h || calm.matches || e.pointerType === 'touch') return; h.style.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); h.style.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3)); });
+// The menu stays at the top: clear over the picture, solid and slimmer after scrolling a little.
+const slim = () => document.documentElement.classList.toggle('sc', scrollY > 24); addEventListener('scroll', slim, {passive: true}); slim();
 let shown; S.on(() => { const k = S.auth; render(shown !== k); shown = k; });
 if (route().p === 'add') U.d = fresh(Core.isDate(route().id) ? route().id : today());
 render(1); shown = S.auth;

@@ -11,11 +11,13 @@ service cloud.firestore {
     function superAdmin() { return member() && me().get('role', '') == 'superadmin'; }
     // What a role may do is set by the super admin in the dashboard; until then these are used.
     function role() { return me().get('role', 'member'); }
-    function first() { return {'director': ['prod', 'approve', 'publish', 'export', 'ideas', 'others', 'lists', 'site', 'data'], 'producer': ['prod', 'publish', 'export'], 'content': ['prod', 'publish', 'export', 'site']}; }
+    function first() { return {'director': ['prod', 'approve', 'publish', 'export', 'ideas', 'others', 'lists', 'site', 'data', 'plan', 'notes'], 'producer': ['prod', 'publish', 'export'], 'content': ['prod', 'publish', 'export', 'site']}; }
     function granted() { let r = site().get('roles', {}).get(role(), {}); return r.get('off', false) ? [] : r.get('can', first().get(role(), [])); }
     function can(p) { return member() && may(p); }
     // the same for places that have already asked member(); a request has a limit on how much it may work out
     function may(p) { let r = role(); return r == 'superadmin' || p in granted(); }
+    // The monthly plan, the equipment and the private notes: through the role, or given to one person by name.
+    function has(p) { return member() && (may(p) || request.auth.uid in site().get('grants', {}).get(p, [])); }
     function staff() { return member() && (role() == 'superadmin' || granted().size() > 0); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function site() { return get(/databases/$(database)/documents/config/siteSettings).data; }
@@ -25,9 +27,9 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid && request.resource.data.role == 'member' && request.resource.data.approved == false
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.keys().hasOnly(['name', 'designation', 'bio', 'email', 'photo', 'role', 'approved', 'sortOrder', 'createdAt']);
-      allow update: if (signedIn() && request.auth.uid == uid && changed().hasOnly(['name', 'designation', 'bio', 'photo', 'aliases']))
+      allow update: if (signedIn() && request.auth.uid == uid && changed().hasOnly(['name', 'nameBn', 'designation', 'bio', 'photo', 'aliases']))
         || superAdmin()
-        || (can('others') && resource.data.get('role', 'member') != 'superadmin' && changed().hasOnly(['name', 'designation', 'bio', 'photo', 'aliases']));
+        || (can('others') && resource.data.get('role', 'member') != 'superadmin' && changed().hasOnly(['name', 'nameBn', 'designation', 'bio', 'photo', 'aliases']));
       allow delete: if superAdmin() && request.auth.uid != uid;
     }
 
@@ -110,11 +112,12 @@ service cloud.firestore {
     match /config/{id} {
       allow read: if true;
       // roles, approvers and sign-in belong to the super admin; the rest follows the permissions
-      function guarded() { return ['approvers', 'needFinal', 'googleLogin', 'signupOff', 'jobs', 'roles', 'nasheed', 'nasheedLink', 'nasheedOff']; }
-      function listKeys() { return ['portfolioCategories', 'platforms', 'sheetColumns', 'sheetExtra', 'sheetOrder', 'sheetHide', 'sheetNames', 'pubChecks']; }
+      function guarded() { return ['approvers', 'needFinal', 'googleLogin', 'signupOff', 'jobs', 'roles', 'nasheed', 'nasheedLink', 'nasheedOff', 'songs', 'grants', 'keeper', 'offDays']; }
+      function listKeys() { return ['portfolioCategories', 'platforms', 'sheetColumns', 'sheetExtra', 'sheetOrder', 'sheetHide', 'sheetNames', 'pubChecks', 'dict']; }
       allow create, delete: if superAdmin();
       allow update: if superAdmin() || (id == 'siteSettings' && !changed().hasAny(guarded()) && (
-        (can('lists') && changed().hasOnly(listKeys())) || (can('site') && (!changed().hasAny(listKeys()) || can('lists')))));
+        (can('lists') && changed().hasOnly(listKeys())) || (can('site') && (!changed().hasAny(listKeys()) || can('lists')))
+        || (changed().hasOnly(['days']) && has('plan'))));
     }
     match /messages/{id} {
       allow read: if member();
@@ -126,11 +129,37 @@ service cloud.firestore {
     match /publicProfiles/{uid} { allow read: if true; allow write: if staff(); }
     match /publicStats/{month} { allow read: if true; allow write: if staff(); }
     match /publicWorks/{month} { allow read: if true; allow write: if staff(); }
-    match /gear/{id} { allow read: if member(); allow write: if can('prod'); }
-    match /bookings/{id} {
-      allow read: if member();
-      allow create: if member() && request.resource.data.uid == request.auth.uid && request.resource.data.from <= request.resource.data.to;
-      allow delete: if member() && (resource.data.uid == request.auth.uid || can('prod'));
+    // The large picture of a design in somebody's portfolio, read only when it is opened.
+    match /showFiles/{id} {
+      allow read: if true;
+      allow create, update: if (member() && request.resource.data.uid == request.auth.uid && (resource == null || resource.data.uid == request.auth.uid)) || can('others');
+      allow delete: if (member() && resource.data.uid == request.auth.uid) || can('others');
+    }
+    // The plan of a month. Visitors read the running month (Dhaka time) and no other.
+    match /plans/{month} {
+      function nowMonth() { let t = request.time + duration.value(6, 'h'); return string(t.year()) + (t.month() < 10 ? '-0' : '-') + string(t.month()); }
+      allow get: if month == nowMonth() || member();
+      allow list: if member();
+      allow write: if has('plan');
+    }
+    // Equipment and its slips, with the names and phones of borrowers: the keeper, the super admin and anyone given access.
+    match /gear/{id} { allow read, write: if has('gear'); }
+    match /bookings/{id} { allow read, write: if has('gear'); }
+    // For the others: only the names of things and the days they are not free.
+    match /gearFree/{id} { allow read: if member(); allow write: if has('gear'); }
+    // The admin's line on everybody's own page.
+    match /board/{id} { allow read: if member(); allow write: if can('others'); }
+    // Between one member, the super admin and the Media Director: praise, notes, warnings, reasons for a delay, work sent back.
+    match /memberNotes/{id} {
+      function n() { return request.resource.data; }
+      function named(step) { return site().get('approvers', {}).get(step, '') == request.auth.uid; }
+      allow read: if (member() && resource.data.uid == request.auth.uid) || has('notes');
+      allow create: if member() && n().text is string && n().text.size() <= 3000 && ((n().by == request.auth.uid
+          && ((n().kind == 'why' && n().uid == request.auth.uid) || (n().kind == 'back' && (may('approve') || named('first') || named('final'))) || (n().kind in ['praise', 'note', 'warn'] && has('notes'))))
+        || superAdmin());
+      allow update: if member() && resource.data.uid == request.auth.uid
+        && (resource.data.kind == 'why' ? changed().hasOnly(['text', 'days']) : resource.data.kind in ['praise', 'note', 'warn'] && changed().hasOnly(['read', 'reply', 'replyAt']));
+      allow delete: if has('notes') || (member() && resource.data.uid == request.auth.uid && resource.data.kind == 'why');
     }
     // ideas are seen by the writer and by those the super admin chose
     match /ideas/{id} {

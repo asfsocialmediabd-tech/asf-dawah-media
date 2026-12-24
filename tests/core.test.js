@@ -69,3 +69,26 @@ test('moving a card forward and back again keeps the stages in step', () => {
 test('an ordinary member has no extra powers, and a role can be switched off', () => {
   assert.deepEqual(C.settings().roles.member.can, []); assert.deepEqual(C.settings().roles.producer.can, ['prod', 'publish', 'export']); assert.ok(C.settings().roles.content.can.includes('prod')); assert.ok(!C.settings().roles.content.can.includes('approve')); assert.equal(C.settings({roles: {content: {off: true}}}).roles.content, undefined);
 });
+test('the plan of the old site becomes a list with amounts', () => {
+  const l = C.planLines('ডকুমেন্টারি পরিকল্পনা:\n১. শীতের ডকুমেন্টারি\n২. নাটিকা ৩টি।\n\n- Book fair 2 টা');
+  assert.deepEqual(l, [{t: 'ডকুমেন্টারি: শীতের ডকুমেন্টারি', n: 1}, {t: 'ডকুমেন্টারি: নাটিকা ৩টি', n: 3}, {t: 'ডকুমেন্টারি: Book fair 2 টা', n: 2}]);
+  const items = C.planItems(l), k = Object.keys(items); items[k[0]].done = true; items[k[1]].d = 1; const s = C.planSum({items});
+  assert.deepEqual([s.n, s.done, s.left.length, s.pct], [3, 1, 2, 44]); assert.equal(C.planSum(undefined).pct, 0);
+});
+test('readable addresses are short, never shared, and always the same', () => {
+  const u = [{id: '1', name: 'Md. Rakib Mahmud'}, {id: '2', name: 'Rakib Hasan'}, {id: '3', name: 'আলী'}, {id: '4', name: 'Omar', slug: 'Rakib'}];
+  assert.deepEqual([...C.slugs(u)].sort(), [['1', 'rakib-mahmud'], ['2', 'rakib-hasan'], ['3', 'member-2'], ['4', 'rakib']].sort());
+});
+test('time taken against time given; waiting for others is not counted', () => {
+  const t = {id: 'w', title: 'x', date: '2026-12-01', dueDate: '2026-12-01', status: 'Ongoing'};
+  assert.deepEqual([C.pace(t, '2026-12-04').given, C.pace(t, '2026-12-04').took, C.pace(t, '2026-12-04').late], [1, 4, 3]); assert.equal(C.pace(t, '2026-12-04', 2).late, 1); assert.equal(C.pace({...t, dueDate: ''}, '2026-12-04'), null);
+  const rows = [{uid: 'a', id: 'w', k: 's', t}, {uid: 'a', id: 'o', date: '2026-12-02', done: true}], m = (recs, since) => C.mine(rows, recs, 'a', '2026-12', '2026-12-06', [5], since);
+  assert.equal(m([]).late.length, 1); assert.equal(m([{uid: 'a', kind: 'why', ref: 'w', days: 5}]).late.length, 0);
+  assert.deepEqual(m([]).empty, ['2026-12-01', '2026-12-03', '2026-12-05']); assert.deepEqual(m([], '2026-12-04').empty, ['2026-12-05']);
+});
+test('fixed names have an English and a Bangla form; the stored name stays', () => {
+  C.settings({dict: {'নাটিকা': {en: 'Mini Drama'}}}); assert.equal(C.nameIn('en', 'নাটিকা'), 'Mini Drama'); assert.equal(C.nameIn('bn', 'নাটিকা'), 'নাটিকা'); C.settings({}); assert.equal(C.nameIn('en', 'শুটিং'), 'Shooting'); assert.equal(C.nameIn('en', 'কিছু একটা'), 'কিছু একটা');
+});
+test('parts of the home page added later take their place in a saved order', () => {
+  const l = C.settings({homeOrder: ['people', 'month']}).homeOrder; assert.equal(l.length, new Set(l).size); assert.ok(l.includes('plan')); assert.ok(l.indexOf('people') < l.indexOf('month'));
+});
