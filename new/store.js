@@ -2,7 +2,7 @@
 const Store = (() => {
   const S = {
     auth: 'wait',        // wait, out, new (signed in, no profile yet), pending (waiting for approval), in
-    me: null, account: null, users: [], tasks: [], raw: {}, works: [], shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, recs: [], meetings: [], board: {}, loaded: {}, io: null
+    me: null, account: null, users: [], tasks: [], raw: {}, works: [], shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, teamPlans: {}, reports: {}, recs: [], meetings: [], board: {}, loaded: {}, io: null
   };
   let queued = false; const subs = [];
   S.on = f => subs.push(f);
@@ -19,7 +19,7 @@ const Store = (() => {
     // approved people, in the order the admin chose
     people: {get: () => (whole() ? S.users.filter(u => u.approved || u.role === 'superadmin') : [...S.profiles]).sort((a, b) => (a.sortOrder || 999) - (b.sortOrder || 999))},
     prods: {get: () => (S.sheet ||= whole() ? S.tasks.filter(t => t.isPipeline) : [...new Map(Object.values(S.pub).flatMap(m => m.sheet || []).map(t => [t.id, {...t, isPipeline: true}])).values()])},
-    rows: {get: () => (S.cache ||= whole() ? Core.credits(S.tasks, S.folk, S.settings.portfolioCategories) : Object.entries(S.pub).flatMap(([month, m]) => (m.rows || []).map((r, i) => ({...r, id: r.id || month + i, month, done: r.state === 'done', stage: Core.show(r.stage), t: {isPipeline: !!r.stage}}))))}
+    rows: {get: () => (S.cache ||= whole() ? Core.credits(S.tasks, S.folk, S.settings.portfolioCategories) : Object.entries(S.pub).flatMap(([month, m]) => (m.rows || []).map((r, i) => ({...r, id: r.id || month + i, month, done: r.state === 'done', stage: Core.show(r.stage), t: {isPipeline: !!r.stage, publishLink: r.stage ? r.link : '', link: r.stage ? '' : r.link}}))))}
   });
   // A permission comes from the role, or is given to one person by name (the monthly plan, the equipment).
   S.slugs = () => S.slugMap ||= Core.slugs(S.people);
@@ -34,7 +34,9 @@ const Store = (() => {
   // The plan of one month. The two plans written on the old site are shown until they are copied into their own place.
   const OLD = {'2026-12': r => [...Core.planLines(r.planCurrentText), ...(r.customPlanBoxes || []).flatMap(b => Core.planLines(`${b.title}:\n${b.text}`))], '2027-01': r => Core.planLines(r.planNext1Text)};
   const oldPlan = ym => ({month: ym, items: Core.planItems(OLD[ym]?.(S.raw) || [])});
-  S.plan = ym => S.plans[ym] || oldPlan(ym);
+  // Lines for the team only live in a place of their own, which visitors cannot read. Inside the site they stand among the others.
+  S.openPlan = ym => S.plans[ym] || oldPlan(ym);
+  S.plan = ym => { const p = S.openPlan(ym), t = S.me && S.teamPlans[ym]?.items; return t ? {...p, items: {...p.items, ...Object.fromEntries(Object.entries(t).map(([k, x]) => [k, {...x, team: true}]))}} : p; };
   let copied; S.on(() => { if (copied || CONFIG.demo || !S.can('plan') || !S.loaded.plans || !S.loaded.settings) return; copied = true; for (const ym of Object.keys(OLD)) if (!S.plans[ym] && Object.keys(oldPlan(ym).items).length) S.io.create('plans', oldPlan(ym), ym).catch(() => {}); });
   // Equipment as others may see it: the name, and the days on which it is not free. Never who has it.
   S.kit = () => S.can('gear') ? S.gear.map(g => ({id: g.id, name: g.name, kind: g.kind || '', off: g.state === 'repair', busy: S.slips().filter(x => x.items.some(i => i.id === g.id && !i.back)).map(x => ({from: x.from, to: x.to}))})) : S.gearFree?.items || [];
@@ -131,15 +133,29 @@ const Store = (() => {
     async savePlan(id, plan, date) { const t = find(id); await io().update('tasks', id, {plan, shootingDate: date, seen: {}, updatedAt: now()}); note('Shooting plan: {0}', [title(t)], id); tell(plan.who, 'shoot', {...t}, date); },
     seenPlan: id => io().update('tasks', id, {[`seen.${S.me.id}`]: now()}),
     // ---- the monthly plan
-    planAdd(ym, list) { const p = S.plan(ym), from = Math.max(0, ...Object.values(p.items).map(x => x.o)), items = Object.fromEntries(Object.entries(Core.planItems(list, from)).map(([k, x]) => [k + key().slice(-3), x])); return S.planPut(ym, items).then(() => Object.keys(items)); },
+    planAdd(ym, list, team) { const p = S.plan(ym), from = Math.max(0, ...Object.values(p.items).map(x => x.o)), items = Object.fromEntries(Object.entries(Core.planItems(list, from)).map(([k, x], i) => [k + key().slice(-3), team || list[i].team ? {...x, team: true} : x])); return S.planPut(ym, items).then(() => Object.keys(items)); },
     // a month without a plan yet gets one with whatever is in it now
-    planPut: (ym, items) => S.plans[ym] ? io().update('plans', ym, Object.fromEntries(Object.entries(items).map(([k, x]) => ['items.' + k, x]))) : io().create('plans', {month: ym, items: Object.fromEntries(Object.entries({...S.plan(ym).items, ...items}).filter(x => x[1] !== io().DEL))}, ym),
+    async planPut(ym, items) {
+      const DEL = io().DEL, pub = S.openPlan(ym).items, own = S.teamPlans[ym]?.items || {}, toPub = {}, toTeam = {};
+      for (const [k, x] of Object.entries(items)) {
+        if (x !== DEL) { const {team, ...y} = x; (team ? toTeam : toPub)[k] = y; }
+        if (pub[k] && !toPub[k]) toPub[k] = DEL; if (own[k] && !toTeam[k]) toTeam[k] = DEL; // it leaves the place where it is no longer kept
+      }
+      const put = (col, doc, has, up) => !Object.keys(up).length ? 0 : doc ? io().update(col, ym, Object.fromEntries(Object.entries(up).map(([k, x]) => ['items.' + k, x]))) : io().create(col, {month: ym, items: Object.fromEntries(Object.entries({...has, ...up}).filter(x => x[1] !== DEL))}, ym);
+      const both = [() => put('plans', S.plans[ym], pub, toPub), () => put('teamPlans', S.teamPlans[ym], own, toTeam)];
+      if (Object.values(toTeam).some(x => x !== DEL)) both.reverse(); // the new place is written first, so a line is never lost on the way
+      for (const f of both) await f();
+    },
     planSet: (ym, k, up) => { const x = S.plan(ym).items[k], full = {...x, ...up, by: S.me.id, at: now()}; if ('uid' in up && up.uid && up.uid !== x.uid) tell([up.uid], 'plan', {id: '', title: x.t}); return S.planPut(ym, {[k]: full}); },
     planDrop: (ym, k) => S.planPut(ym, {[k]: io().DEL}),
     // What was left goes to the next month; the old month remembers that it was left.
-    async planMove(ym) { const next = Core.addMonths(ym, 1), left = Core.planSum(S.plan(ym)).left.filter(x => !x.moved); if (!left.length) return; await S.planAdd(next, left.map(x => ({t: x.t, n: x.n > 1 ? Math.max(1, x.n - (x.d || 0)) : 1, uid: x.uid}))); await S.planPut(ym, Object.fromEntries(left.map(({k, ...x}) => [k, {...x, moved: true}]))); return left.length; },
+    async planMove(ym) { const next = Core.addMonths(ym, 1), left = Core.planSum(S.plan(ym)).left.filter(x => !x.moved); if (!left.length) return; await S.planAdd(next, left.map(x => ({t: x.t, n: x.n > 1 ? Math.max(1, x.n - (x.d || 0)) : 1, uid: x.uid, team: !!x.team}))); await S.planPut(ym, Object.fromEntries(left.map(({k, ...x}) => [k, {...x, moved: true}]))); return left.length; },
+    // ---- the monthly report: only what was written by hand is kept, and the whole of it once it has been sent
+    repSet: (ym, cells) => S.reports[ym] ? io().update('sheetReports', ym, Object.fromEntries(Object.entries(cells).map(([k, v]) => ['cells.' + k, v === null ? io().DEL : v]))) : io().create('sheetReports', {month: ym, cells: Object.fromEntries(Object.entries(cells).filter(x => x[1] !== null)), kept: null, sent: null}, ym),
+    async repSend(ym, kept) { if (!S.reports[ym]) await S.repSet(ym, {}); await io().update('sheetReports', ym, {kept, sent: {at: now(), by: S.me.id, name: S.me.name}}); note('Report of {0} was sent', [ym]); },
+    async repOpen(ym) { await io().update('sheetReports', ym, {kept: null, sent: null}); note('Report of {0} was opened again', [ym]); },
     // ---- equipment and its slips
-    saveGear: (id, g) => id ? io().update('gear', id, g) : io().create('gear', {state: 'here', ...g, createdAt: now()}), dropGear: id => io().remove('gear', id),
+    saveGear: (id, g) => id ? io().update('gear', id, g) : io().create('gear', {state: 'here', ...g, createdAt: now()}), addGear: list => io().createMany('gear', list.map((g, i) => ({state: 'here', cond: 'good', serial: '', note: '', kind: '', ...g, createdAt: new Date(Date.now() + i).toISOString()}))), dropGear: id => io().remove('gear', id),
     lend(b) { const no = Math.max(0, ...S.bookings.map(x => x.no || 0)) + 1; return io().create('bookings', {...b, no, uid: S.me.id, by: S.me.name, createdAt: now()}); },
     slipBack: (id, items) => io().update('bookings', id, {items, back: items.every(i => i.back) ? today() : ''}), dropSlip: id => io().remove('bookings', id),
     setKeeper: uid => S.saveSettings({keeper: uid, grants: {...S.raw.grants, gear: [...new Set([...(S.raw.grants?.gear || []).filter(x => x !== S.raw.keeper), uid].filter(Boolean))]}}, 'Equipment is kept by {0}', [name(uid)]),

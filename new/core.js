@@ -23,8 +23,14 @@ const Core = (() => {
   const COLUMNS = ['Editing', 'Thumbnail/Poster', 'Direction', 'Camera', 'Script', 'With Assigned', 'Light'];
   const CATEGORIES = ['হারিয়ে যাওয়া সুন্নাহ', 'নাটিকা', 'ডকুমেন্টারি', 'প্রমো / ওভিসি', 'টিভিসি', 'টাইটেল ও ক্যাপশন', 'নাটিকা স্ক্রিপ্ট', 'প্রেস রিলিজ', 'জুমার প্রশ্নোত্তর', 'শর্টস', 'লেকচার', 'গ্রাফিক ডিজাইন', 'কন্টেন্ট পাবলিশ', 'অন্যান্য'];
   const PLATFORMS = ['Ahmadullah (FB)', 'Ahmadullah (YT)', 'As-Sunnah Foundation (FB)', 'As-Sunnah Foundation (YT)', 'ইসলামী প্রশ্নোত্তর (FB)', 'ইসলামী প্রশ্নোত্তর (YT)', 'শরয়ী সমাধান (FB)', 'শরয়ী সমাধান (YT)', 'As-Sunnah (LinkedIn)', 'Internal / All Platforms'];
+  // Seven kinds the foundation's monthly report counts apart. They join the list by themselves until the list is first changed in the dashboard.
+  const SHOOT = ['অডিটোরিয়াম ও হালাকা শুটিং', 'স্টুডিও ও অন্যান্য শুটিং', 'শায়খের আউটডোর শুট', 'শায়খের আউটডোর লেকচার'], ADDED = [['শুটিং', SHOOT], ['গ্রাফিক ডিজাইন', ['হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড']], ['', ['ইমাম প্রশিক্ষণ', 'হামিং']]];
+  const NEW = ADDED.flatMap(a => a[1]);
+  const withNew = l => { l = [...l]; for (const [after, add] of ADDED) { const i = l.indexOf(after); l.splice(i < 0 ? l.length : i + 1, 0, ...add.filter(c => !l.includes(c))); } return l; };
+  // Kinds whose titles are for the team only. Visitors see how many, not what.
+  const QUIET = ['মিটিং', 'কপিরাইট ইস্যু সমাধান', 'কপিরাইট ও রাইটস ম্যানেজার সমাধান'];
   // Names kept in Bangla in the database, shown in English when the site is in English.
-  const NAME_EN = {'হারিয়ে যাওয়া সুন্নাহ': 'Lost Sunnah', 'নাটিকা': 'Short Drama', 'ডকুমেন্টারি': 'Documentary', 'প্রমো / ওভিসি': 'Promo / OVC', 'টিভিসি': 'TVC', 'টাইটেল ও ক্যাপশন': 'Titles & Captions', 'নাটিকা স্ক্রিপ্ট': 'Drama Script', 'প্রেস রিলিজ': 'Press Release', 'জুমার প্রশ্নোত্তর': 'Friday Q&A', 'শর্টস': 'Shorts', 'লেকচার': 'Lecture', 'গ্রাফিক ডিজাইন': 'Graphic Design', 'কন্টেন্ট পাবলিশ': 'Content Publishing', 'অন্যান্য': 'Others', 'বড় ভিডিও': 'Long Video', 'শুটিং': 'Shooting', 'মিটিং': 'Meeting', 'বড় ভিডিও থেকে ক্লিপস বের করা': 'Clips from Long Videos', 'বড় আলোচনা থেকে ক্লিপস বের করা': 'Clips from Long Talks', 'কপিরাইট ইস্যু সমাধান': 'Copyright Resolution', 'কপিরাইট ও রাইটস ম্যানেজার সমাধান': 'Copyright and Rights Manager', 'শরয়ী সম্পাদনা': 'Sharia Editing', 'সেমিনার': 'Seminar', 'হালাকা': 'Halaqa', 'পুরাতন ভিডিও থেকে ইস্যুভিত্তিক কন্টেন্ট': 'Topical Content from Old Videos', 'পুরাতন কন্টেন্ট থেকে ইস্যু কন্টেন্ট বের করা': 'Topical Content from Old Content', 'কন্টেন্ট বের করা': 'Finding Content', 'রাফকাট': 'Rough Cut', 'টিম ম্যানেজমেন্ট ও কাজের তদারকি': 'Team Management and Supervision', 'স্ক্রিপ্ট রাইটিং ও গবেষণা': 'Script Writing and Research', 'ভিডিও শুটিং ও ক্যামেরা অপারেশন': 'Video Shooting and Camera', 'লং ভিডিও ও লেকচার এডিটিং': 'Long Video and Lecture Editing', 'পডকাস্ট': 'Podcast', 'কাজ': 'Work',
+  const NAME_EN = {'হারিয়ে যাওয়া সুন্নাহ': 'Lost Sunnah', 'নাটিকা': 'Short Drama', 'ডকুমেন্টারি': 'Documentary', 'প্রমো / ওভিসি': 'Promo / OVC', 'টিভিসি': 'TVC', 'টাইটেল ও ক্যাপশন': 'Titles & Captions', 'নাটিকা স্ক্রিপ্ট': 'Drama Script', 'প্রেস রিলিজ': 'Press Release', 'জুমার প্রশ্নোত্তর': 'Friday Q&A', 'শর্টস': 'Shorts', 'লেকচার': 'Lecture', 'গ্রাফিক ডিজাইন': 'Graphic Design', 'কন্টেন্ট পাবলিশ': 'Content Publishing', 'অন্যান্য': 'Others', 'বড় ভিডিও': 'Long Video', 'শুটিং': 'Shooting', 'মিটিং': 'Meeting', 'বড় ভিডিও থেকে ক্লিপস বের করা': 'Clips from Long Videos', 'বড় আলোচনা থেকে ক্লিপস বের করা': 'Clips from Long Talks', 'কপিরাইট ইস্যু সমাধান': 'Copyright Resolution', 'কপিরাইট ও রাইটস ম্যানেজার সমাধান': 'Copyright and Rights Manager', 'শরয়ী সম্পাদনা': 'Sharia Editing', 'সেমিনার': 'Seminar', 'হালাকা': 'Halaqa', 'পুরাতন ভিডিও থেকে ইস্যুভিত্তিক কন্টেন্ট': 'Topical Content from Old Videos', 'পুরাতন কন্টেন্ট থেকে ইস্যু কন্টেন্ট বের করা': 'Topical Content from Old Content', 'কন্টেন্ট বের করা': 'Finding Content', 'রাফকাট': 'Rough Cut', 'টিম ম্যানেজমেন্ট ও কাজের তদারকি': 'Team Management and Supervision', 'স্ক্রিপ্ট রাইটিং ও গবেষণা': 'Script Writing and Research', 'ভিডিও শুটিং ও ক্যামেরা অপারেশন': 'Video Shooting and Camera', 'লং ভিডিও ও লেকচার এডিটিং': 'Long Video and Lecture Editing', 'পডকাস্ট': 'Podcast', 'কাজ': 'Work', 'অডিটোরিয়াম ও হালাকা শুটিং': 'Auditorium and Halaqa Shooting', 'স্টুডিও ও অন্যান্য শুটিং': 'Studio and Other Shooting', 'শায়খের আউটডোর শুট': 'Shaikh Outdoor Shoot', 'শায়খের আউটডোর লেকচার': 'Shaikh Outdoor Lecture', 'হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড': 'Lost Sunnah Photocard', 'ইমাম প্রশিক্ষণ': 'Imam Training', 'হামিং': 'Humming',
     'ইসলামী প্রশ্নোত্তর': 'Islamic Q&A', 'শরয়ী সমাধান': 'Shariah Solutions', 'ভিডিও এডিটর': 'Video Editor', 'গ্রাফিক ডিজাইনার': 'Graphic Designer', 'সোশ্যাল মিডিয়া এক্সিকিউটিভ': 'Social Media Executive', 'ক্যামেরা': 'Camera', 'ক্যামেরাম্যান': 'Cameraman', 'স্ক্রিপ্ট রাইটার': 'Script Writer', 'ইন্টার্ন': 'Intern', 'সুপারভাইজার': 'Supervisor', 'মিডিয়া ডিরেক্টর': 'Media Director', 'কন্টেন্ট ম্যানেজার': 'Content Manager'};
   const NAME_BN = {Gimbal: 'গিম্বল', Drone: 'ড্রোন', Sound: 'সাউন্ড', Lens: 'লেন্স', Stand: 'স্ট্যান্ড', Microphone: 'মাইক্রোফোন', Battery: 'ব্যাটারি', Editing: 'এডিটিং', 'Thumbnail/Poster': 'থাম্বনেইল/পোস্টার', Direction: 'নির্দেশনা', Camera: 'ক্যামেরা', Script: 'স্ক্রিপ্ট', 'With Assigned': 'সহযোগী', Light: 'লাইট', OutSourcing: 'বাইরের কেউ', Others: 'অন্যান্য', Cameraman: 'ক্যামেরাম্যান', 'Script Writer': 'স্ক্রিপ্ট রাইটার', 'Media Director': 'মিডিয়া ডিরেক্টর', 'Media Supervisor': 'মিডিয়া সুপারভাইজার', 'Content Manager': 'কন্টেন্ট ম্যানেজার', 'Production Manager': 'প্রোডাকশন ম্যানেজার', 'Video Editor': 'ভিডিও এডিটর', 'Junior Video Editor': 'জুনিয়র ভিডিও এডিটর', 'Graphic Designer': 'গ্রাফিক ডিজাইনার', 'Social Media Executive': 'সোশ্যাল মিডিয়া এক্সিকিউটিভ', Executive: 'এক্সিকিউটিভ', 'Senior Executive': 'সিনিয়র এক্সিকিউটিভ', 'Junior Executive': 'জুনিয়র এক্সিকিউটিভ', Intern: 'ইন্টার্ন', 'Cinematographer & Video Editor': 'সিনেমাটোগ্রাফার ও ভিডিও এডিটর', 'Assistant Sharia Editor & Graphic Designer': 'সহকারী শরয়ী সম্পাদক ও গ্রাফিক ডিজাইনার',
     'Ai Video': 'এআই ভিডিও', 'Ai Song': 'এআই নাশিদ', Documentary: 'ডকুমেন্টারি', 'Short Film': 'শর্টফিল্ম', Lecture: 'লেকচার', Shorts: 'শর্টস', OVC: 'ওভিসি', 'Content from old videos': 'পুরাতন ভিডিও থেকে কন্টেন্ট', Ahmadullah: 'শায়খ আহমাদুল্লাহ', 'Shaikh Ahmadullah': 'শায়খ আহমাদুল্লাহ', 'As-Sunnah Foundation': 'আস-সুন্নাহ ফাউন্ডেশন', 'As-Sunnah': 'আস-সুন্নাহ', 'Internal / All Platforms': 'সব প্ল্যাটফর্ম', 'All Platforms': 'সব প্ল্যাটফর্ম', YouTube: 'ইউটিউব', Facebook: 'ফেসবুক', LinkedIn: 'লিংকডইন', WhatsApp: 'হোয়াটসঅ্যাপ', Instagram: 'ইনস্টাগ্রাম', Title: 'টাইটেল', Thumbnail: 'থাম্বনেইল', Description: 'বিবরণ', Tags: 'ট্যাগ'};
@@ -50,7 +56,8 @@ const Core = (() => {
   const settings = (raw = {}) => { own = new Map(Object.entries(raw.dict || {}).map(([k, v]) => [same(k), v])); return {
     planTargetCount: 50, ...raw,
     platforms: raw.platforms?.length ? raw.platforms.map(platform) : PLATFORMS,
-    portfolioCategories: [...new Set([...(raw.portfolioCategories?.length ? raw.portfolioCategories : CATEGORIES).map(cleanCat), 'অন্যান্য'])],
+    portfolioCategories: (l => [...new Set([...(raw.catsNew ? l : withNew(l)), 'অন্যান্য'])])((raw.portfolioCategories?.length ? raw.portfolioCategories : CATEGORIES).map(cleanCat)),
+    quietCats: raw.quietCats || QUIET,
     sheetColumns: raw.sheetColumns?.length ? raw.sheetColumns : COLUMNS,
     pubChecks: raw.pubChecks || CHECKS, footLinks: raw.footLinks || LINKS,
     approvers: {first: '', final: '', ...raw.approvers}, homeShow: {month: true, plan: true, people: true, pending: true, works: true, channels: true, credit: true, ...raw.homeShow},
@@ -76,11 +83,14 @@ const Core = (() => {
   function cleanCat(c) {
     return String(c || '').replace(/\s*—\s*(শুটিং\s*)?সম্পন্ন/g, '').replace(/ভিডিও\s*\(প্রমো\/ডকুমেন্টারি\)/g, 'প্রমো / ওভিসি').replace(/প্রেস রিলিজ\/নিউজ আর্টিকেল/g, 'প্রেস রিলিজ').replace(/গ্রাফিক ডিজাইন\/পোস্টার/g, 'গ্রাফিক ডিজাইন').replace(/\s*\(Shorts\)/gi, '').replace(/\s*\(Lecture\)/gi, '').trim();
   }
+  const newSet = new Set(NEW.map(c => same(c).toLowerCase())), isNew = k => newSet.has(k);
+  const isQuiet = (c, list = QUIET) => !!c && list.some(q => same(q) === same(c));
   // Same category matching as the old site, so old entries land in the same column of the report.
   function matches(raw, name) {
     const r = same(cleanCat(raw)).toLowerCase(), t = same(cleanCat(name)).toLowerCase(), has = (...x) => x.some(w => r.includes(same(w)));
     if (!t || !r) return false;
     if (r === t) return true;
+    if (isNew(r) || isNew(t)) return false; // these are never guessed from a part of a name
     if (t.includes(same('হারিয়ে যাওয়া সুন্নাহ'))) return has('হারিয়ে যাওয়া সুন্নাহ') || r === 'সুন্নাহ';
     if (['নাটিকা', 'drama', 'short film'].includes(t)) return r === 'drama' || r === 'short film' || has('শর্টফিল্ম') || (has('নাটিকা') && !has('স্ক্রিপ্ট'));
     if (t.includes('নাটিকা স্ক্রিপ্ট')) return has('স্ক্রিপ্ট');
@@ -97,6 +107,13 @@ const Core = (() => {
     if (t === 'অন্যান্য' || t === 'others') return r === 'others';
     return false;
   }
+  // "শুটিং" was one kind before; where such an old work belongs now is read from its title. Not sure means studio.
+  const shootOf = title => { const t = same(title), out = /আউটডোর|outdoor/i.test(t); return SHOOT[out ? /লেকচার|আলোচনা|lecture/i.test(t) ? 3 : 2 : HALL.test(t) ? 0 : 1]; };
+  const HALL = new RegExp(['অডিটোরিয়াম', 'auditorium', 'হালাকা', 'halaqa', 'নাসিহা', 'নসীহা', 'নসিহা', 'জুমা', 'ফজর', 'মসজিদ', 'আলোচনা', 'প্রোগ্রাম', 'ইমাম প্রশিক্ষ', 'নামাজ', 'সালাত', 'রিইউনি'].map(same).join('|'), 'i');
+  const isShoot = c => ['শুটিং', 'ভিডিও শুটিং ও ক্যামেরা অপারেশন'].some(x => same(x) === same(c));
+  // The kind to offer for new work: an old general shooting becomes one of the four, when the list has them.
+  const pickCats = cats => cats.some(c => SHOOT.includes(c)) ? cats.filter(c => !isShoot(c)) : cats;
+  const pickOf = (cat, title, cats) => isShoot(cat) && cats.includes(shootOf(title)) ? shootOf(title) : cat;
   function category(raw, cats) {
     const c = cleanCat(raw), k = same(c).toLowerCase(), exact = cats.find(x => same(cleanCat(x)).toLowerCase() === k);
     return cleanCat(exact || cats.find(x => matches(c, x)) || (/^lecture$/i.test(c) ? 'লেকচার' : c)) || 'অন্যান্য';
@@ -197,12 +214,23 @@ const Core = (() => {
     }
     return out;
   }
+  // Every finished work of a month, one line each with everybody on it. Counted like the team's total, so a list of one kind adds up to its number.
+  function works(rows, ym, cat = '') {
+    const m = new Map();
+    for (const r of rows) if (r.done && r.month === ym) {
+      const x = m.get(r.id); if (x) { if (!x.uids.includes(r.uid)) x.uids.push(r.uid); continue; }
+      m.set(r.id, {id: r.id, title: r.title, cat: r.base || r.cat, qty: r.qty, date: r.date, uids: [r.uid], pipe: !!r.stage, link: r.t?.isPipeline ? link(r.t.publishLink) || r.link || '' : open1(r.t?.link) || r.link || ''});
+    }
+    return [...m.values()].filter(x => !cat || x.cat === cat).sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.title.localeCompare(b.title));
+  }
+  // a link everybody may open, and not a private folder or document
+  const open1 = u => { const l = link(u), h = l && l.match(/^https?:\/\/([^/:?#]+)/i)?.[1].toLowerCase(); return h && /(^|\.)(youtube\.com|youtu\.be|facebook\.com|fb\.watch|instagram\.com|linkedin\.com|x\.com|twitter\.com)$/.test(h) ? l : ''; };
   // "জুমার বয়ান কাট x3" or "ফটোকার্ড ৫টি", one per line.
   // A word at either end sets the day or says it is still going on: "গতকাল পোস্টার ২টি", "রিলস এডিট চলছে".
   const parseLines = text => String(text).split('\n').map(l => l.trim()).filter(Boolean).map(l => {
     const x = {}, cut = (re, f) => { const s = l.replace(re, ' ').trim(); if (s && s !== l) { l = s; f(); } };
     cut(/^(গতকাল|গতকালের)\s+|\s+গতকাল$/, () => x.ago = 1); cut(/^(আজ|আজকে)\s+|\s+(আজ|আজকে)$/, () => x.ago = 0); cut(/\s+(চলছে|চলমান)$/, () => x.open = true);
-    const m = en(l).match(/^(.*?\S)\s*(?:[x×*]\s*(\d{1,3})|[,\s]\s*(\d{1,3})\s*(?:টি|টা))$/i);
+    const m = en(l).match(/^(.*?\S)(?:(?:\s+x|\s*[×*])\s*(\d{1,3})|\s*[,\s]\s*(\d{1,3})\s*(?:টি|টা))$/i);
     return m ? {title: l.slice(0, m[1].length).replace(/[,،]\s*$/, ''), qty: Math.max(1, +(m[2] || m[3])), ...x} : {title: l, qty: 1, ...x};
   });
   // "পর্ব ৮" becomes "পর্ব ৯"; anything that is not a numbered series gives ''.
@@ -246,14 +274,16 @@ const Core = (() => {
   }
 
   // ---- who may do what. The super admin may do everything; other roles can be renamed, changed and added in the panel.
-  const PERMS = [['prod', 'Add and edit the production sheet, assign people'], ['approve', 'Approve finished work'], ['publish', 'Mark work as published'], ['export', 'Download the sheet and everybody’s reports'], ['plan', 'Write the monthly plan and mark what is done'], ['ideas', 'Read the idea box'], ['notes', 'Write private notes to a member and see that person’s month'], ['gear', 'Keep the equipment and lend it'], ['others', 'Correct other people’s work and profiles'], ['lists', 'Change sheet columns, categories and platforms'], ['site', 'Change the website’s words and pictures'], ['data', 'Trash, change history and backup']];
+  const PERMS = [['prod', 'Add and edit the production sheet, assign people'], ['approve', 'Approve finished work'], ['publish', 'Mark work as published'], ['export', 'Download the sheet and everybody’s reports'], ['plan', 'Write the monthly plan and mark what is done'], ['ideas', 'Read the idea box'], ['notes', 'Write private notes to a member and see that person’s month'], ['report', 'Fill in the monthly report for the Google Sheet'], ['gear', 'Keep the equipment and lend it'], ['others', 'Correct other people’s work and profiles'], ['lists', 'Change sheet columns, categories and platforms'], ['site', 'Change the website’s words and pictures'], ['data', 'Trash, change history and backup']];
   const ROLES = {
     member: {name: 'Member', note: '', can: []},
     producer: {name: 'Production Manager', note: '', can: ['prod', 'publish', 'export']},
     content: {name: 'Content Manager', note: '', can: ['prod', 'publish', 'export', 'site']},
     director: {name: 'Media Director', note: '', can: PERMS.map(p => p[0]).filter(p => p !== 'gear')}
   };
-  const roles = raw => { const out = {}; for (const k of new Set([...Object.keys(ROLES), ...Object.keys(raw || {})])) { const r = {...ROLES[k], ...raw?.[k]}; if (!r.off) out[k] = {name: r.name || k, note: r.note || '', can: k === 'member' ? raw?.member?.can || [] : r.can || [], own: !ROLES[k]}; } return out; };
+  // Duties added after the Media Director's role was first saved. They count until that role is saved again (v: 2).
+  const LATER = ['plan', 'notes', 'report'];
+  const roles = raw => { const out = {}; for (const k of new Set([...Object.keys(ROLES), ...Object.keys(raw || {})])) { const r = {...ROLES[k], ...raw?.[k]}, more = k === 'director' && raw?.[k]?.can && !(raw[k].v >= 2) ? LATER : []; if (!r.off) out[k] = {name: r.name || k, note: r.note || '', can: k === 'member' ? raw?.member?.can || [] : [...new Set([...(r.can || []), ...more])], own: !ROLES[k]}; } return out; };
 
   // ---- every sentence an admin can change. [key, where it is, first value]. A key without a dot is also used by the old site.
   const TEXT = [
@@ -302,6 +332,32 @@ const Core = (() => {
   }
   const planItems = (list, from = 0) => Object.fromEntries(list.map((x, i) => ['p' + String(from + i + 1).padStart(3, '0') + key(x.t), {t: x.t, n: x.n || 1, d: 0, done: false, uid: x.uid || '', due: x.due || '', o: from + i + 1}]));
 
+  // ---- the monthly report of the foundation: the rows of its sheet in their order, and which kinds of ours go in each.
+  const KPIS = [['হারিয়ে যাওয়া সুন্নাহ', 'হারিয়ে যাওয়া সুন্নাহ'], ['নাটিকা', 'নাটিকা', 'Short Film', 'Drama'], ['নাটিকা স্ক্রিপ্ট', 'নাটিকা স্ক্রিপ্ট', 'স্ক্রিপ্ট রাইটিং ও গবেষণা'], ['ডকুমেন্টারি', 'ডকুমেন্টারি', 'Documentary', 'L. Documentary Editing'], ['OVC', 'প্রমো / ওভিসি', 'OVC', 'টিভিসি'], ['সেমিনার / হালাকা', 'সেমিনার', 'হালাকা'], ['গ্রাফিক / পোস্টার', 'গ্রাফিক ডিজাইন'], ['প্রেস রিলিজ', 'প্রেস রিলিজ'], ['অডিটোরিয়াম ও হালাকা শ্যুটিং', SHOOT[0]], ['স্টুডিও ও অন্যান্য শ্যুটিং', SHOOT[1]],
+    ['ইস্যুভিত্তিক পুরাতন কন্টেন্ট', 'পুরাতন ভিডিও থেকে ইস্যুভিত্তিক কন্টেন্ট', 'পুরাতন কন্টেন্ট থেকে ইস্যু কন্টেন্ট বের করা', 'Content from old videos', 'কন্টেন্ট বের করা'], ['কপিরাইট', 'কপিরাইট ইস্যু সমাধান', 'কপিরাইট ও রাইটস ম্যানেজার সমাধান'], ['জুমার প্রশ্নোত্তর', 'জুমার প্রশ্নোত্তর'], ['শায়খের আউটডোর শুট', SHOOT[2]], ['শায়খের আউটডোর লেকচার', SHOOT[3]], ['শর্টস / রিলস', 'শর্টস', 'Shorts', 'বড় ভিডিও থেকে ক্লিপস বের করা', 'বড় আলোচনা থেকে ক্লিপস বের করা'], ['Standard Video', 'বড় ভিডিও', 'Ai Video', 'লেকচার', 'Lecture', 'লং ভিডিও ও লেকচার এডিটিং', 'G. Large Video Editing'], ['হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড', 'হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড'], ['মিটিং', 'মিটিং'], ['শরয়ী সম্পাদনা', 'শরয়ী সম্পাদনা'], ['ইমাম প্রশিক্ষণ', 'ইমাম প্রশিক্ষণ'], ['হামিং', 'হামিং', 'Ai Song'],
+    ['রিচ / ভিউ (মিলিয়ন)'], ['Followers + Subscribes'], ['মোট কন্টেন্ট']].map(([name, ...cats]) => ({name, cats, unit: /^Stan/.test(name) ? 'দিন' : /^(রিচ|Foll)/.test(name) ? 'সংখ্যা' : 'টি'}));
+  const kpiRow = new Map(KPIS.flatMap((k, i) => k.cats.map(c => [same(c).toLowerCase(), i])));
+  const kpiOf = (cat, title) => kpiRow.get(same(isShoot(cat) ? shootOf(title) : cat).toLowerCase()) ?? -1;
+  // What one member's month is made of, in five words.
+  const PARTS = {video: [0, 1, 3, 4, 10, 12, 15, 16], design: [6, 17], shoot: [5, 8, 9, 13, 14], write: [2, 7, 19]};
+  const partOf = (cat, title) => /টাইটেল|ক্যাপশন/.test(cat) ? 'write' : Object.keys(PARTS).find(k => PARTS[k].includes(kpiOf(cat, title))) || 'other';
+  // {rows: [number for each of the 25 rows, '' where the team types it], rest: {kind: number} without a row, people: {uid: {total, video, ...}}}
+  function report(rows, ym) {
+    const out = {rows: KPIS.map(k => k.cats.length ? 0 : ''), rest: {}, people: {}, total: stats(rows, ym).total};
+    for (const w of works(rows, ym)) { const i = kpiOf(w.cat, w.title); if (i < 0) out.rest[w.cat] = (out.rest[w.cat] || 0) + w.qty; else out.rows[i] += w.qty; }
+    out.rows[KPIS.length - 1] = out.total;
+    for (const r of rows) if (r.done && r.month === ym) { const p = out.people[r.uid] ||= {total: 0, video: 0, design: 0, shoot: 0, write: 0, other: 0}; p.total += r.qty; p[partOf(r.cat, r.title)] += r.qty; }
+    return out;
+  }
+  // how far a number is towards its target, in the colours of the sheet
+  const reach = (n, goal) => { const a = parseFloat(en(n).replace(/,/g, '')), b = parseFloat(en(goal).replace(/,/g, '')); if (!(b > 0) || Number.isNaN(a)) return null; const pct = Math.round(a / b * 100); return {pct, c: pct >= 90 ? 'ok' : pct >= 60 ? 'mid' : 'low'}; };
+  // Cells of the sheet as text to paste: 'B43:E49' of {B43: '…'}. A line break or a tab inside a cell would move the rest, so they become spaces.
+  function block(cells, range) {
+    const [, a, r1, b, r2] = range.match(/^([A-Z])(\d+):([A-Z])(\d+)$/), out = [];
+    for (let r = +r1; r <= +r2; r++) { const l = []; for (let c = a.charCodeAt(0); c <= b.charCodeAt(0); c++) l.push(String(cells[String.fromCharCode(c) + r] ?? '').replace(/\s+/g, ' ').trim()); out.push(l.join('\t')); }
+    return out.join('\n');
+  }
+
   // ---- days to get ready for. The Islamic ones follow the calendar of Bangladesh, usually one day after Umm al-Qura, and may move with the moon.
   const HIJRI = {'9-1': 'First day of Ramadan', '10-1': 'Eid-ul-Fitr', '12-1': 'First ten days of Dhul Hijjah', '12-9': 'Day of Arafah', '12-10': 'Eid-ul-Adha', '1-10': 'Day of Ashura'}, SOLAR = {'12-31': '31st Night', '02-21': 'Language Day', '03-26': 'Independence Day', '12-16': 'Victory Day'};
   function special(on, list = [], span = 100) {
@@ -345,6 +401,6 @@ const Core = (() => {
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, open1, isQuiet, isShoot, shootOf, pickCats, pickOf, KPIS, kpiOf, partOf, report, reach, block, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;
