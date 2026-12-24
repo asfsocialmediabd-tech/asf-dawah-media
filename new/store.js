@@ -2,11 +2,11 @@
 const Store = (() => {
   const S = {
     auth: 'wait',        // wait, out, new (signed in, no profile yet), pending (waiting for approval), in
-    me: null, account: null, users: [], tasks: [], raw: {}, works: [], shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], ideas: [], notices: [], loaded: {}, io: null
+    me: null, account: null, users: [], tasks: [], raw: {}, works: [], shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, recs: [], meetings: [], board: {}, loaded: {}, io: null
   };
   let queued = false; const subs = [];
   S.on = f => subs.push(f);
-  S.changed = () => { S.cache = S.sheet = null; if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f()); }); } };
+  S.changed = () => { S.cache = S.sheet = S.slugMap = null; if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f()); }); } };
   // Visitors see a small public copy; signed-in people see the work itself. The sample has everything in memory.
   const whole = () => S.isIn || CONFIG.demo;
   Object.defineProperties(S, {
@@ -21,20 +21,31 @@ const Store = (() => {
     prods: {get: () => (S.sheet ||= whole() ? S.tasks.filter(t => t.isPipeline) : [...new Map(Object.values(S.pub).flatMap(m => m.sheet || []).map(t => [t.id, {...t, isPipeline: true}])).values()])},
     rows: {get: () => (S.cache ||= whole() ? Core.credits(S.tasks, S.folk, S.settings.portfolioCategories) : Object.entries(S.pub).flatMap(([month, m]) => (m.rows || []).map((r, i) => ({...r, id: r.id || month + i, month, done: r.state === 'done', stage: Core.show(r.stage), t: {isPipeline: !!r.stage}}))))}
   });
-  S.can = p => S.isSuper || (S.isIn && !!S.settings.roles[S.me?.role]?.can.includes(p));
+  // A permission comes from the role, or is given to one person by name (the monthly plan, the equipment).
+  S.slugs = () => S.slugMap ||= Core.slugs(S.people);
+  S.can = p => S.isSuper || (S.isIn && (!!S.settings.roles[S.me?.role]?.can.includes(p) || !!S.settings.grants[p]?.includes(S.me.id)));
   S.user = id => S.users.find(u => u.id === id) || S.profiles.find(u => u.id === id);
   // Older months are not read in full after signing in; the kept totals are used until they are.
   S.month = ym => { let m = whole() ? Core.stats(S.rows, ym) : S.stats[ym]; const kept = S.stats[ym]; if (whole() && kept?.total > m.total && ym < Core.addMonths(today().slice(0, 7), -2)) m = kept; return {total: 0, cats: {}, days: {}, members: {}, ...m}; };
   // people who hold a permission through their role (used to know whom to tell)
-  S.holders = p => S.users.filter(u => u.approved && u.role !== 'superadmin' && S.settings.roles[u.role]?.can.includes(p)).map(u => u.id);
+  S.holders = p => S.users.filter(u => u.approved && u.role !== 'superadmin' && (S.settings.roles[u.role]?.can.includes(p) || S.settings.grants[p]?.includes(u.id))).map(u => u.id);
   const bosses = () => S.users.filter(u => u.role === 'superadmin').map(u => u.id);
   S.approvers = step => { const a = S.settings.approvers[step]; if (a) return [a]; const l = S.holders('approve'); return l.length ? l : bosses(); };
+  // The plan of one month. The two plans written on the old site are shown until they are copied into their own place.
+  const OLD = {'2026-12': r => [...Core.planLines(r.planCurrentText), ...(r.customPlanBoxes || []).flatMap(b => Core.planLines(`${b.title}:\n${b.text}`))], '2027-01': r => Core.planLines(r.planNext1Text)};
+  const oldPlan = ym => ({month: ym, items: Core.planItems(OLD[ym]?.(S.raw) || [])});
+  S.plan = ym => S.plans[ym] || oldPlan(ym);
+  let copied; S.on(() => { if (copied || CONFIG.demo || !S.can('plan') || !S.loaded.plans || !S.loaded.settings) return; copied = true; for (const ym of Object.keys(OLD)) if (!S.plans[ym] && Object.keys(oldPlan(ym).items).length) S.io.create('plans', oldPlan(ym), ym).catch(() => {}); });
+  // Equipment as others may see it: the name, and the days on which it is not free. Never who has it.
+  S.kit = () => S.can('gear') ? S.gear.map(g => ({id: g.id, name: g.name, kind: g.kind || '', off: g.state === 'repair', busy: S.slips().filter(x => x.items.some(i => i.id === g.id && !i.back)).map(x => ({from: x.from, to: x.to}))})) : S.gearFree?.items || [];
+  // a line of the first equipment list had one item and a member's name
+  S.slips = () => S.bookings.map(b => b.items ? b : {...b, no: 0, name: b.name || name(b.uid), team: '', phone: '', items: [{id: b.gear, n: S.gear.find(g => g.id === b.gear)?.name || '', back: '', cond: ''}]});
   const now = () => new Date().toISOString(), today = () => Core.iso(new Date()), name = id => S.user(id)?.name || '';
   const io = () => S.io, find = id => S.tasks.find(t => t.id === id), title = t => Core.cleanTitle(t.title);
   // The change history keeps the sentence and its values apart, so it can be read in either language.
   const note = (k, v = [], ref = '') => { if (S.isIn) io().create('activity', {at: now(), uid: S.me.id, name: S.me.name, k, v: v.map(String), ref}).catch(() => {}); };
   // A line under the bell of each person. Never sent to oneself.
-  const tell = (to, kind, t, x = '') => { const l = [...new Set(to)].filter(u => u && u !== S.me.id && S.user(u)); if (l.length) io().createMany('notices', l.map(u => ({to: u, kind, title: title(t), ref: t.id || '', x, by: S.me.id, name: S.me.name, at: now(), seen: false}))).catch(() => {}); };
+  const tell = S.tell = (to, kind, t, x = '') => { const l = [...new Set(to)].filter(u => u && u !== S.me.id && S.user(u)); if (l.length) io().createMany('notices', l.map(u => ({to: u, kind, title: title(t), ref: t.id || '', x, by: S.me.id, name: S.me.name, at: now(), seen: false}))).catch(() => {}); };
   const COLS = {title: 'title', date: 'date', shoot: 'shootingDate', due: 'dueDate', archiving: 'archiving', rating: 'rating', status: 'status', brief: 'brief', links: 'links', qty: 'quantity'};
   const key = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
@@ -90,8 +101,9 @@ const Store = (() => {
       const t = find(id), was = {coordApproved: !!t.coordApproved, finalApproved: !!t.finalApproved, readyDate: t.readyDate || '', status: t.status || 'Ongoing', approvals: t.approvals || {}};
       const up = reason ? {coordApproved: false, finalApproved: false, readyDate: '', status: 'Ongoing'} : step === 'first' ? {coordApproved: yes, ...(yes ? {} : {finalApproved: false})} : {finalApproved: yes};
       up.approvals = {...t.approvals, [step]: {uid: S.me.id, at: now(), yes, reason}};
-      await io().update('tasks', id, up); note(reason ? 'Sent back “{0}”: {1}' : yes ? (step === 'first' ? 'Co-Ord tick: {0}' : 'Final tick: {0}') : 'Tick removed: {0}', [title(t), reason], id);
-      if (reason) tell(Core.stages(t, S.users).flatMap(s => s.uids), 'back', t, reason); else if (yes && t.readyDate) step === 'first' ? tell(S.approvers('final'), 'final', t) : tell(S.holders('publish'), 'ready', t);
+      await io().update('tasks', id, up); note(reason ? 'Sent back “{0}”: {1}' : yes ? (step === 'first' ? 'First approval: {0}' : 'Final approval: {0}') : 'Approval taken back: {0}', [title(t), reason], id);
+      const crew = [...new Set(Core.stages(t, S.users).flatMap(s => s.uids))]; if (reason && crew.length) io().createMany('memberNotes', crew.map(uid => ({uid, kind: 'back', text: reason, ref: id, title: title(t), by: S.me.id, name: S.me.name, at: now()}))).catch(() => {});
+      if (reason) tell(crew, 'back', t, reason); else if (yes && t.readyDate) step === 'first' ? tell(S.approvers('final'), 'final', t) : tell(S.holders('publish'), 'ready', t);
       return () => io().update('tasks', id, was);
     },
     // Moves a production on the board and returns what takes it back.
@@ -118,9 +130,29 @@ const Store = (() => {
     check: (id, k, on) => io().update('tasks', id, {[`checks.${k}`]: on}),
     async savePlan(id, plan, date) { const t = find(id); await io().update('tasks', id, {plan, shootingDate: date, seen: {}, updatedAt: now()}); note('Shooting plan: {0}', [title(t)], id); tell(plan.who, 'shoot', {...t}, date); },
     seenPlan: id => io().update('tasks', id, {[`seen.${S.me.id}`]: now()}),
-    // ---- gear, ideas, the bell
-    addGear: (name, kind) => io().create('gear', {name, kind, createdAt: now()}), dropGear: id => io().remove('gear', id),
-    book: b => io().create('bookings', {...b, uid: S.me.id, name: S.me.name, createdAt: now()}), unbook: id => io().remove('bookings', id),
+    // ---- the monthly plan
+    planAdd(ym, list) { const p = S.plan(ym), from = Math.max(0, ...Object.values(p.items).map(x => x.o)), items = Object.fromEntries(Object.entries(Core.planItems(list, from)).map(([k, x]) => [k + key().slice(-3), x])); return S.planPut(ym, items).then(() => Object.keys(items)); },
+    // a month without a plan yet gets one with whatever is in it now
+    planPut: (ym, items) => S.plans[ym] ? io().update('plans', ym, Object.fromEntries(Object.entries(items).map(([k, x]) => ['items.' + k, x]))) : io().create('plans', {month: ym, items: Object.fromEntries(Object.entries({...S.plan(ym).items, ...items}).filter(x => x[1] !== io().DEL))}, ym),
+    planSet: (ym, k, up) => { const x = S.plan(ym).items[k], full = {...x, ...up, by: S.me.id, at: now()}; if ('uid' in up && up.uid && up.uid !== x.uid) tell([up.uid], 'plan', {id: '', title: x.t}); return S.planPut(ym, {[k]: full}); },
+    planDrop: (ym, k) => S.planPut(ym, {[k]: io().DEL}),
+    // What was left goes to the next month; the old month remembers that it was left.
+    async planMove(ym) { const next = Core.addMonths(ym, 1), left = Core.planSum(S.plan(ym)).left.filter(x => !x.moved); if (!left.length) return; await S.planAdd(next, left.map(x => ({t: x.t, n: x.n > 1 ? Math.max(1, x.n - (x.d || 0)) : 1, uid: x.uid}))); await S.planPut(ym, Object.fromEntries(left.map(({k, ...x}) => [k, {...x, moved: true}]))); return left.length; },
+    // ---- equipment and its slips
+    saveGear: (id, g) => id ? io().update('gear', id, g) : io().create('gear', {state: 'here', ...g, createdAt: now()}), dropGear: id => io().remove('gear', id),
+    lend(b) { const no = Math.max(0, ...S.bookings.map(x => x.no || 0)) + 1; return io().create('bookings', {...b, no, uid: S.me.id, by: S.me.name, createdAt: now()}); },
+    slipBack: (id, items) => io().update('bookings', id, {items, back: items.every(i => i.back) ? today() : ''}), dropSlip: id => io().remove('bookings', id),
+    setKeeper: uid => S.saveSettings({keeper: uid, grants: {...S.raw.grants, gear: [...new Set([...(S.raw.grants?.gear || []).filter(x => x !== S.raw.keeper), uid].filter(Boolean))]}}, 'Equipment is kept by {0}', [name(uid)]),
+    // ---- between a member, the super admin and the Media Director only
+    async addNote(uid, kind, text, t) { const id = await io().create('memberNotes', {uid, kind, text, ref: t?.id || '', title: t ? title(t) : '', by: S.me.id, name: S.me.name, at: now(), read: '', reply: ''}); tell([uid], kind === 'praise' ? 'praise' : 'note', {id: '', title: ''}); return id; },
+    readNote: id => io().update('memberNotes', id, {read: now()}),
+    replyNote: (id, text) => { const n = S.recs.find(x => x.id === id); tell([n.by], 'reply', {id: '', title: ''}, S.me.id); return io().update('memberNotes', id, {reply: text, replyAt: now(), read: n.read || now()}); },
+    dropNote: id => io().remove('memberNotes', id),
+    why: (t, text, days) => { const old = S.recs.find(r => r.kind === 'why' && r.ref === t.id && r.uid === S.me.id); return old ? io().update('memberNotes', old.id, {text, days}) : io().create('memberNotes', {uid: S.me.id, kind: 'why', text, days, ref: t.id, title: title(t), by: S.me.id, name: S.me.name, at: now()}); },
+    // ---- meetings and the line from the admin on everybody's own page
+    saveMeeting: (id, m) => id ? io().update('meetings', id, m) : io().create('meetings', {agenda: '', decisions: '', ...m, createdAt: now()}), dropMeeting: id => io().remove('meetings', id),
+    saveBoard: text => io().create('board', {text, by: S.me.id, at: now()}, 'notice'),
+    // ---- ideas, the bell
     async idea(text) { const id = await io().create('ideas', {uid: S.me.id, name: S.me.name, text, at: now(), state: 'new'}); tell([...S.holders('ideas'), ...bosses()], 'idea', {id: '', title: text.slice(0, 80)}); return id; },
     setIdea: (id, state) => io().update('ideas', id, {state}), dropIdea: id => io().remove('ideas', id),
     readNotices: () => Promise.all(S.notices.filter(n => !n.seen).map(n => io().update('notices', n.id, {seen: true}))),
@@ -128,7 +160,7 @@ const Store = (() => {
     bin: (col, item, title) => { note('Deleted: {0}', [title], item.id); return io().move(col, item.id, title); },
     restore: x => { note('Brought back: {0}', [x.title], x.id); return io().restore(x); },
     // ---- portfolio, people, site
-    addShow: (uid, title, link) => io().create('memberPortfolio', {uid, type: 'video', title, link, image: null, createdAt: now()}),
+    async addShow(uid, x, big) { const id = await io().create('memberPortfolio', {uid, image: null, link: '', ...x, createdAt: now()}); if (big) await io().create('showFiles', {uid, src: big}, id); return id; },
     editShow: (id, up) => io().update('memberPortfolio', id, up),
     addSiteWork: w => io().create('portfolio', {...w, month: today().slice(0, 7), createdAt: now()}).then(() => note('Added to Our Work: {0}', [w.title])),
     editSiteWork: (id, up) => io().update('portfolio', id, up),

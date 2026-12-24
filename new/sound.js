@@ -1,7 +1,7 @@
 // Quiet interface sounds made in the browser: a tap, a page turn and a water drop. The nasheed of the home page plays only
 // after its button is pressed. People can switch everything off, and the choice is remembered.
 const Sound = (() => {
-  let ctx, song;
+  let ctx, song, at = 0;
   let on = true;
   try { on = localStorage.getItem('dm-sound') !== 'off'; } catch {}
   const start = () => { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
@@ -23,7 +23,12 @@ const Sound = (() => {
     get on() { return on; }, get song() { return !!song && !song.paused; },
     play(k) { if (!on) return; try { start(); kinds[k](); } catch {} },
     toggle() { on = !on; try { localStorage.setItem('dm-sound', on ? 'on' : 'off'); } catch {} this.play('tap'); },
-    async playSong(find) { if (this.song) return song.pause(); if (!song) { const src = await find(); if (!src) throw {code: ''}; song = new Audio(src); song.loop = true; song.volume = .7; } await song.play(); },
+    // Plays the list one after another, from the one that was left; `next` goes to the one after it.
+    async playSong(list, find, next) {
+      if (next) { song?.pause(); song = null; at++; } at %= list.length;
+      if (!song) { const src = await find(list[at]); if (!src) throw {code: ''}; song = new Audio(src); song.volume = .7; song.loop = list.length === 1; song.onended = () => this.playSong(list, find, 1).catch(() => {}); }
+      await song.play();
+    },
     quiet() { song?.pause(); }
   };
 })();
