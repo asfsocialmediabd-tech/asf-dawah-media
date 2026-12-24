@@ -2,9 +2,9 @@
 const ownRows = uid => S.rows.filter(r => r.uid === uid && !r.k && r.title).sort((a, b) => (b.t.createdAt || b.date).localeCompare(a.t.createdAt || a.date));
 // the lines as they will be saved: what was chosen by hand wins over the guess
 function lines() {
-  const d = U.d, l = Core.parseLines(U.typed['q-t'] || ''), mine = ownRows(S.me.id).slice(0, 300);
+  const d = U.d, l = Core.parseLines(U.typed['q-t'] || ''), mine = ownRows(S.me.id).slice(0, 300).map(r => ({...r, cat: Core.pickOf(r.cat, r.title, cats())}));
   return l.map(x => {
-    const g = Core.guess(x.title, mine, cats()), plat = d.platSet ? d.plat : platList(g.row?.t.platform);
+    const g = Core.guess(x.title, mine, pickCats()), plat = d.platSet ? d.plat : platList(g.row?.t.platform);
     return {title: x.title, qty: x.qty > 1 ? x.qty : l.length === 1 ? d.qty : 1, cat: d.catSet ? d.cat : g.cat, date: d.dateSet || x.ago === undefined ? d.date : Core.addDays(today(), -x.ago), status: d.status !== 'Completed' || x.open ? 'Ongoing' : 'Completed', platform: plat.join(', '), plat, link: ''};
   });
 }

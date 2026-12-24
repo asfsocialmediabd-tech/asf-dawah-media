@@ -11,13 +11,15 @@ service cloud.firestore {
     function superAdmin() { return member() && me().get('role', '') == 'superadmin'; }
     // What a role may do is set by the super admin in the dashboard; until then these are used.
     function role() { return me().get('role', 'member'); }
-    function first() { return {'director': ['prod', 'approve', 'publish', 'export', 'ideas', 'others', 'lists', 'site', 'data', 'plan', 'notes'], 'producer': ['prod', 'publish', 'export'], 'content': ['prod', 'publish', 'export', 'site']}; }
+    function first() { return {'director': ['prod', 'approve', 'publish', 'export', 'ideas', 'others', 'lists', 'site', 'data', 'plan', 'notes', 'report'], 'producer': ['prod', 'publish', 'export'], 'content': ['prod', 'publish', 'export', 'site']}; }
     function granted() { let r = site().get('roles', {}).get(role(), {}); return r.get('off', false) ? [] : r.get('can', first().get(role(), [])); }
     function can(p) { return member() && may(p); }
     // the same for places that have already asked member(); a request has a limit on how much it may work out
     function may(p) { let r = role(); return r == 'superadmin' || p in granted(); }
     // The monthly plan, the equipment and the private notes: through the role, or given to one person by name.
-    function has(p) { return member() && (may(p) || request.auth.uid in site().get('grants', {}).get(p, [])); }
+    function has(p) { return member() && (may(p) || request.auth.uid in site().get('grants', {}).get(p, []) || later(p)); }
+    // Three duties came after the Media Director's role was first saved; they count until that role is saved again.
+    function later(p) { let r = site().get('roles', {}).get('director', {}); return role() == 'director' && p in ['plan', 'notes', 'report'] && !r.get('off', false) && r.get('v', 1) < 2; }
     function staff() { return member() && (role() == 'superadmin' || granted().size() > 0); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function site() { return get(/databases/$(database)/documents/config/siteSettings).data; }
@@ -113,7 +115,7 @@ service cloud.firestore {
       allow read: if true;
       // roles, approvers and sign-in belong to the super admin; the rest follows the permissions
       function guarded() { return ['approvers', 'needFinal', 'googleLogin', 'signupOff', 'jobs', 'roles', 'nasheed', 'nasheedLink', 'nasheedOff', 'songs', 'grants', 'keeper', 'offDays']; }
-      function listKeys() { return ['portfolioCategories', 'platforms', 'sheetColumns', 'sheetExtra', 'sheetOrder', 'sheetHide', 'sheetNames', 'pubChecks', 'dict']; }
+      function listKeys() { return ['portfolioCategories', 'platforms', 'sheetColumns', 'sheetExtra', 'sheetOrder', 'sheetHide', 'sheetNames', 'pubChecks', 'dict', 'catsNew', 'quietCats']; }
       allow create, delete: if superAdmin();
       allow update: if superAdmin() || (id == 'siteSettings' && !changed().hasAny(guarded()) && (
         (can('lists') && changed().hasOnly(listKeys())) || (can('site') && (!changed().hasAny(listKeys()) || can('lists')))
@@ -135,13 +137,18 @@ service cloud.firestore {
       allow create, update: if (member() && request.resource.data.uid == request.auth.uid && (resource == null || resource.data.uid == request.auth.uid)) || can('others');
       allow delete: if (member() && resource.data.uid == request.auth.uid) || can('others');
     }
-    // The plan of a month. Visitors read the running month (Dhaka time) and no other.
+    // The plan of a month. Visitors read the running month and the next one (Dhaka time) and no other.
     match /plans/{month} {
-      function nowMonth() { let t = request.time + duration.value(6, 'h'); return string(t.year()) + (t.month() < 10 ? '-0' : '-') + string(t.month()); }
-      allow get: if month == nowMonth() || member();
+      function ym(y, m) { return string(y) + (m < 10 ? '-0' : '-') + string(m); }
+      function openMonths() { let t = request.time + duration.value(6, 'h'); return [ym(t.year(), t.month()), t.month() == 12 ? ym(t.year() + 1, 1) : ym(t.year(), t.month() + 1)]; }
+      allow get: if month in openMonths() || member();
       allow list: if member();
       allow write: if has('plan');
     }
+    // Lines of the plan that are for the team only.
+    match /teamPlans/{month} { allow read: if member(); allow write: if has('plan'); }
+    // The monthly report for the foundation's sheet, while it is being written and as it was sent.
+    match /sheetReports/{id} { allow read, write: if has('report'); }
     // Equipment and its slips, with the names and phones of borrowers: the keeper, the super admin and anyone given access.
     match /gear/{id} { allow read, write: if has('gear'); }
     match /bookings/{id} { allow read, write: if has('gear'); }

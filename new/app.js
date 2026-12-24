@@ -12,20 +12,25 @@ function page() {
   else if (S.auth === 'wait') p = 'splash';
   else if (S.auth !== 'in') p = {new: 'finish', pending: 'pending'}[S.auth] || 'login';
   else if (p === 'admin' && !isDesk()) p = 'work';
-  if (['monthly', 'mine', 'memberwork', 'admin'].includes(p) && /\d{4}-\d\d$/.test(id)) for (const n of [0, -1]) S.io.loadMonth(Core.addMonths(ymOf(id), n));
+  const at = p === 'category' ? id.slice(0, 7) : ['monthly', 'mine', 'memberwork', 'admin'].includes(p) && /\d{4}-\d\d$/.test(id) && ymOf(id); if (at) for (const n of [0, -1]) S.io.loadMonth(Core.addMonths(at, n));
   return {p, id};
 }
 V.splash = () => `<div class="splash">${logo()}</div>`;
-const INSIDE = p => S.isIn && !['home', 'video', 'login', 'forgot', 'signup'].includes(p);
+// one's own page, one's own work and the productions one is on (or has to approve) always open inside
+const mineP = (p, id) => ['member', 'memberwork'].includes(p) && id.replace(/-\d{4}-\d\d$/, '') === S.me.id;
+const ownP = (p, id) => ['member', 'memberwork'].includes(p) ? mineP(p, id) : p === 'project' ? mayIn('production') || (t => t && (crewHas(t, S.me.id) || canApprove(state(t).step)))(S.prods.find(t => t.id === id)) : mayIn(p);
+const INSIDE = (p, id) => S.isIn && !['home', 'video', 'login', 'forgot', 'signup'].includes(p) && (full() || ownP(p, id));
 function render(enter) {
   if (document.activeElement?.dataset.tx) { U.late = 1; return; } // somebody is rewriting words on the page
-  const {p, id} = page(), spots = !enter && !calm.matches ? where2() : null, app = $('#app'), on = PARENT[p] || p, act = document.activeElement, had = act?.id && app.contains(act) && {id: act.id, a: act.type === 'text' || act.tagName === 'TEXTAREA' || act.type === 'search' ? act.selectionStart : null};
+  const {p, id} = page(), spots = !enter && !calm.matches ? where2() : null, app = $('#app'), mine = S.isIn && mineP(p, id), on = mine ? mURL(S.me.id) : PARENT[p] || p, act = document.activeElement, had = act?.id && app.contains(act) && {id: act.id, a: act.type === 'text' || act.tagName === 'TEXTAREA' || act.type === 'search' ? act.selectionStart : null};
   document.title = `${T(TITLES[p] || 'Team login')} | Dawah Media${CONFIG.demo ? ' sample' : ''}`;
   const kept = {}; app.querySelectorAll('[data-keep]').forEach(e => kept[e.dataset.keep] = e.scrollLeft);
-  paint(); const body = V[p](id), bar = NAV();
-  app.innerHTML = p === 'admin' ? body : INSIDE(p) ? H`<div class="app p-${p}"><nav class="rail" aria-label="Main menu"><a class="bl" href="#home" aria-label="Home page">${logo()}</a>${bar.map(([k, n, i]) => `<a href="#${k}" class="k-${k}" ${k === on ? 'aria-current="page"' : ''}>${ic(i)}<span>${esc(n)}</span></a>`).join('')}<a href="#more" class="k-more" ${on === 'more' ? 'aria-current="page"' : ''}>${ic('more')}<span>More</span></a><div class="end"><a class="me" href="#profile">${av(S.me.id)}<span>${esc(nm(S.me))}<small>${esc(Core.show(S.me.designation))}</small></span></a></div></nav><main><div class="bar noprint"><a class="gs" href="#search">${ic('find')}<span>Search everything</span></a>${bell()}${langBtn()}${themeBtn()}</div>${CONFIG.demo ? as() : ''}${body}</main></div>` : body + liveBar();
+  const secret = enter ? [] : [...app.querySelectorAll('input[type=password]')].filter(e => e.id && e.value).map(e => [e.id, e.value]); // never kept anywhere, only carried over
+  IN = INSIDE(p, id); paint(); const body = V[p](id), bar = IN ? NAV() : [];
+  app.innerHTML = p === 'admin' ? body : IN ? H`<div class="app p-${p}"><nav class="rail ${bar.length < 5 ? 'few' : ''}" aria-label="Main menu"><a class="bl" href="#home" aria-label="Home page">${logo()}</a>${bar.map(([k, n, i, c]) => `<a href="#${k}" class="k-${c || k}" ${k === on ? 'aria-current="page"' : ''}>${ic(i)}<span>${esc(n)}</span></a>`).join('')}<a href="#more" class="k-more" ${on === 'more' ? 'aria-current="page"' : ''}>${ic('more')}<span>More</span></a><div class="end"><a class="me" href="#profile">${av(S.me.id)}<span>${esc(nm(S.me))}<small>${esc(Core.show(S.me.designation))}</small></span></a></div></nav><main><div class="bar noprint"><a class="gs" href="#search">${ic('find')}<span>${full() ? T('Search everything') : T('Search your work')}</span></a>${bell()}${langBtn()}${themeBtn()}</div>${CONFIG.demo ? as() : ''}${body}</main></div>` : body + liveBar();
   app.classList.toggle('in', !!enter);
-  for (const [k, v] of Object.entries(U.typed)) { const el = document.getElementById(k); if (el && !el.readOnly && el.type !== 'file') el.value = v; }
+  for (const [k, v] of Object.entries(U.typed)) { const el = document.getElementById(k); if (el && !el.readOnly && el.type !== 'file') el.type === 'checkbox' ? el.checked = v : el.value = v; }
+  for (const [k, v] of secret) { const el = document.getElementById(k); if (el) el.value = v; }
   app.querySelectorAll('.grow').forEach(grow); app.querySelectorAll('details[data-d]').forEach(e => { if (U.od.has(e.dataset.d)) e.open = true; else if (U.oc.has(e.dataset.d)) e.open = false; });
   app.querySelectorAll('[data-keep]').forEach(e => { if (kept[e.dataset.keep]) e.scrollLeft = kept[e.dataset.keep]; });
   if (had) { const el = document.getElementById(had.id); el?.focus({preventScroll: true}); if (had.a !== null) try { el.setSelectionRange(had.a, had.a); } catch {} }
@@ -58,6 +63,7 @@ function burst(x, y) {
   if (calm.matches) return;
   for (let i = 0; i < 12; i++) { const d = document.createElement('i'), a = i / 12 * 6.28, r = 46 + i % 3 * 22, at = k => `translate(calc(-50% + ${Math.cos(a) * r * k}px),calc(-50% + ${Math.sin(a) * r * k}px))`; d.className = 'spark'; d.style.cssText = `left:${x}px;top:${y}px;background:${['var(--gold)', 'var(--lime)', 'var(--btn)'][i % 3]}`; document.body.append(d); d.animate([{transform: at(0) + ' scale(.2)', opacity: 1}, {transform: at(1) + ' rotate(160deg) scale(1)', opacity: 1, offset: .6}, {transform: at(1.2) + ' rotate(220deg) scale(0)', opacity: 0}], {duration: 850, easing: 'cubic-bezier(.2,.8,.3,1)'}).onfinish = () => d.remove(); }
 }
+document.fonts?.ready.then(() => document.querySelectorAll('.grow').forEach(grow)); // the real letters are wider or taller than the first ones
 let undo, tt;
 function toast(m, u, label) { undo = u; const t = $('#toast'); t.innerHTML = `<span></span>${u ? `<button data-a="undo">${label || T('Undo')}</button>` : ''}`; t.firstChild.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, u ? 7000 : 4000); }
 const go = h => { if (location.hash === '#' + h) render(1); else location.hash = h; };
@@ -111,7 +117,7 @@ Object.assign(A, {
   moveup: v => { const l = S.people.map(u => u.id), i = l.indexOf(v); if (i > 0) { [l[i - 1], l[i]] = [l[i], l[i - 1]]; run(S.orderPeople(l)); } return 1; },
   colsw: v => { const all = Core.sheetCols(S.settings), hide = all.filter(c => !c.on).map(c => c.k); settings({sheetHide: toggle(hide, v)}, 'Changed the columns of the sheet'); return 1; }, colup: v => { settings({sheetOrder: raise(Core.sheetCols(S.settings).map(c => c.k), +v)}, 'Changed the columns of the sheet'); return 1; },
   coldel: v => { const x = v[0] === 'x', k = x ? 'sheetExtra' : 'sheetColumns', old = S.settings[k] || []; run(S.saveSettings({[k]: old.filter(c => (x ? c.k : c) !== v.slice(2))}, 'Changed the columns of the sheet'), T('Column removed. Its data is kept.'), () => S.saveSettings({[k]: old}, 'Changed the columns of the sheet')); return 1; },
-  delitem: v => { const [k, i] = v.split('|'), old = S.settings[k]; run(S.saveSettings({[k]: old.filter((_, j) => j !== +i)}, 'Removed from a list: {0}', [old[i]]), T('“{0}” removed', Core.show(old[i])), () => S.saveSettings({[k]: old}, 'Taken back: {0}', [old[i]])); return 1; },
+  delitem: v => { const [k, i] = v.split('|'), old = S.settings[k]; run(S.saveSettings({...listed(k), [k]: old.filter((_, j) => j !== +i)}, 'Removed from a list: {0}', [old[i]]), T('“{0}” removed', Core.show(old[i])), () => S.saveSettings({[k]: old}, 'Taken back: {0}', [old[i]])); return 1; },
   sw: v => { settings({homeShow: {...S.settings.homeShow, [v]: !S.settings.homeShow[v]}}, 'Changed the home page'); return 1; }, flag: v => { const on = v === 'needFinal' ? S.settings.needFinal === false : !S.settings[v]; settings({[v]: on}, 'Changed a setting: {0}', [v]); return 1; }, menusw: v => { settings({menuHide: toggle(S.settings.menuHide, v)}, 'Changed the menu'); return 1; },
   scene: v => { settings({heroScene: v}, 'Changed the home page'); return 1; }, homeup: v => { settings({homeOrder: raise(S.settings.homeOrder, +v)}, 'Changed the home page'); return 1; }, palette: v => { settings({look: JSON.parse(v)}, 'Changed the colours'); return 1; },
   clearimg: v => { const old = {[v]: S.raw[v], ...(v === 'siteLogo' ? {siteLogoLight: S.raw.siteLogoLight || ''} : {})}; run(S.saveSettings(Object.fromEntries(Object.keys(old).map(k => [k, ''])), 'Changed a picture'), T('The first one is back'), () => S.saveSettings(old, 'Changed a picture')); return 1; },
@@ -119,11 +125,11 @@ Object.assign(A, {
   songdel: v => { const old = S.settings.songs, x = old[+v]; Sound.quiet(); run(songs(old.filter((_, i) => i !== +v)), T('“{0}” removed', x.n), () => songs(old)); if (!x.link) setTimeout(() => { if (!S.settings.songs.some(y => y.k === x.k)) S.io.dropNasheed(x.k).catch(() => {}); }, 9000); return 1; }, songup: v => { run(songs(raise(S.settings.songs, +v)), T('Saved')); return 1; },
   // what is given to one person by name
   grant: v => { const [p, u] = v.split('|'); settings({grants: {...S.raw.grants, [p]: toggle(S.settings.grants[p] || [], u)}}, 'Changed a special duty'); return 1; }, offday: v => { settings({offDays: toggle(S.settings.offDays, +v)}, 'Changed a setting: {0}', ['offDays']); return 1; }, medit: v => { U.me = v; U.typed = {}; },
-  itemup: v => { const [k, i] = v.split('|'); settings({[k]: raise(S.settings[k], +i)}, 'Changed the order of a list'); return 1; }, linkdel: v => { const [k, i] = v.split('|'), old = S.settings[k]; run(S.saveSettings({[k]: old.filter((_, j) => j !== +i)}, 'Removed from a list: {0}', [old[i].name]), T('Deleted'), () => S.saveSettings({[k]: old}, 'Taken back: {0}', [old[i].name])); return 1; },
+  itemup: v => { const [k, i] = v.split('|'); settings({...listed(k), [k]: raise(S.settings[k], +i)}, 'Changed the order of a list'); return 1; }, linkdel: v => { const [k, i] = v.split('|'), old = S.settings[k]; run(S.saveSettings({[k]: old.filter((_, j) => j !== +i)}, 'Removed from a list: {0}', [old[i].name]), T('Deleted'), () => S.saveSettings({[k]: old}, 'Taken back: {0}', [old[i].name])); return 1; },
   perm: v => { const [k, p] = v.split('|'), r = S.settings.roles[k]; roleSet(k, {can: toggle(r.can, p)}, 'Changed what a role may do: {0}', [r.name]); return 1; }, delrole: v => { const r = S.settings.roles[v]; if (S.users.some(u => u.role === v)) toast(T('First give the people of this role another role')); else run(S.saveSettings({roles: {...S.raw.roles, [v]: {...S.raw.roles[v], off: true}}}, 'Deleted: {0}', [r.name]), T('Deleted'), () => S.saveSettings({roles: {...S.raw.roles, [v]: {...S.raw.roles[v], off: false}}}, 'Taken back: {0}', [r.name])); return 1; },
   selall: v => { const l = v ? v.split('|') : []; U.sel = l.every(i => U.sel.includes(i)) ? [] : l; }, moreall: () => U.more = 1, bulkdel: async () => { const l = [...U.sel], n = l.length; U.sel = []; await run((async () => { for (const i of l) await S.bin('tasks', {id: i}, Core.cleanTitle(S.tasks.find(t => t.id === i)?.title)); })(), T('{0} moved to the trash', nf(n)), async () => { for (const i of l) await S.restore(S.trash.find(x => x.id === i)); }); return 1; },
-  golive: () => { U.live = 1; go('home'); return 1; }, golive2: () => { U.live = 1; }, livedone: () => { U.live = 0; toast(T('Everything is saved')); },
-  hc: v => U.hc = U.hc === v ? '' : v, hm: v => { U.hm = Core.addMonths(U.hm || U.hm0, +v); S.io.loadMonth(U.hm); S.io.loadMonth(Core.addMonths(U.hm, -1)); },
+  golive: () => { U.live = 1; go('home'); return 1; }, quiet: v => { settings({quietCats: toggle(S.settings.quietCats, S.settings.quietCats.find(q => Core.same(q) === Core.same(v)) || v)}, 'Changed a setting: {0}', ['quietCats']); return 1; }, golive2: () => { U.live = 1; }, livedone: () => { U.live = 0; toast(T('Everything is saved')); },
+  hm: v => { U.hm = Core.addMonths(U.hm || U.hm0, +v); S.io.loadMonth(U.hm); S.io.loadMonth(Core.addMonths(U.hm, -1)); },
   popular: v => { const w = S.works.find(w => w.id === v); run(S.editSiteWork(v, {popular: w.popular === false}), w.popular === false ? T('Marked as popular') : T('Popular mark removed')); return 1; }, delsite: v => { const w = S.works.find(w => w.id === v); bin('portfolio', w, w.title); return 1; },
   restore: v => { const x = S.trash.find(x => x.id === v); run(S.restore(x), T('“{0}” is back', x.title)); return 1; },
   backup: () => { run(S.io.backup().then(d => save(`dawah-media-backup-${today()}.json`, 'application/json', JSON.stringify(d, null, 1))), T('The backup is downloaded')); return 1; },
@@ -134,10 +140,11 @@ Object.assign(A, {
 const songs = l => S.saveSettings({songs: l, ...(l.length ? {} : {nasheed: '', nasheedLink: ''})}, 'Changed the nasheed');
 const songNow = next => Sound.playSong(S.settings.songs, async x => x.link || S.io.nasheed(x.k), next).then(() => render(), e => toast(CONFIG.demo ? T('Your nasheed will play here') : why(e)));
 // A name in one language, kept beside the stored name. The stored name never changes, so old work stays where it is.
+const listed = k => k === 'portfolioCategories' ? {catsNew: true} : {}; // from now on the list is exactly as it stands in the dashboard
 const dictUp = (n, up) => ({dict: {...S.raw.dict, [n]: {...S.raw.dict?.[n], ...up}}});
 const goMonth = ym => { U.pm = ym; U.more = 0; if (ym !== 'all') { S.io.loadMonth(ym); } else S.io.loadAll?.(); };
 const raise = (l, i) => { l = [...l]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; return l; };
-const roleSet = (k, up, text, v) => settings({roles: {...S.raw.roles, [k]: {...Core.ROLES[k], ...S.raw.roles?.[k], ...up}}}, text, v);
+const roleSet = (k, up, text, v) => settings({roles: {...S.raw.roles, [k]: {...Core.ROLES[k], ...S.raw.roles?.[k], ...(k === 'director' ? {can: S.settings.roles[k]?.can || [], v: 2} : {}), ...up}}}, text, v);
 function bin(col, item, title, to) { run(S.bin(col, item, title), T('“{0}” moved to the trash', title), () => S.restore(S.trash.find(x => x.id === item.id) || {id: item.id, col, title, data: (({id, ...d}) => d)(item)})); if (to) go(to); }
 
 document.addEventListener('click', e => {
@@ -167,7 +174,7 @@ async function takeImage(t) {
 const lighten = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = i.width; c.height = i.height; x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), p = d.data; for (let n = 0; n < p.length; n += 4) { const hi = Math.max(p[n], p[n + 1], p[n + 2]), lo = Math.min(p[n], p[n + 1], p[n + 2]); if (hi - lo < 40 && hi < 200) for (let j = 0; j < 3; j++) p[n + j] = 255 - p[n + j]; } x.putImageData(d, 0, 0); ok(c.toDataURL('image/webp', .92)); }; i.onerror = no; i.src = src; });
 const redo = (id, html) => { const b = document.getElementById(id); if (b) b.innerHTML = html; };
 document.addEventListener('input', e => {
-  const t = e.target; if (t.id && t.type !== 'password') U.typed[t.id] = t.value;
+  const t = e.target; if (t.id && t.type !== 'password') U.typed[t.id] = t.type === 'checkbox' ? t.checked : t.value;
   if (t.classList.contains('grow')) grow(t);
   if (t.id === 'q-t') { if (!t.value.trim()) { U.d = {...fresh(U.d.date), dateSet: U.d.dateSet}; U.pick = ''; } redo('q-m', entryMeta()); }
   if (t.id === 'p-x') redo('p-n', pasteNote(readPaste(t.value)));
@@ -242,7 +249,7 @@ Object.assign(F, {
   newrole() { const name = val('a-role'); if (!name) return; delete U.typed['a-role']; $('#a-role').value = ''; roleSet('r' + Date.now().toString(36), {name, can: [], off: false}, 'Added a role: {0}', [name]); },
   async sitework() { const u = val('w-u'); if (!link1(u)) return; if (await run(S.addSiteWork({title: val('w-t'), url: u, category: val('w-c'), popular: true}), T('Saved'))) { U.typed = {}; render(); } },
   // The old site shows the stored name: Bangla for the kinds of work, English for the rest. Both names are kept.
-  additem(k) { const en = val('a-' + k), bn = val('b-' + k), t = k === 'portfolioCategories' ? bn : en; if (!en || !bn) return; if (S.settings[k].some(x => [Core.nameIn('en', x), Core.nameIn('bn', x), x].some(n => [en, bn].includes(n)))) return toast(T('It is already there')); for (const x of ['a-', 'b-']) { delete U.typed[x + k]; $('#' + x + k).value = ''; } settings({[k]: [...S.settings[k], t], ...dictUp(t, {en, bn})}, 'Added to a list: {0}', [t]); },
+  additem(k) { const en = val('a-' + k), bn = val('b-' + k), t = k === 'portfolioCategories' ? bn : en; if (!en || !bn) return; if (S.settings[k].some(x => [Core.nameIn('en', x), Core.nameIn('bn', x), x].some(n => [en, bn].includes(n)))) return toast(T('It is already there')); for (const x of ['a-', 'b-']) { delete U.typed[x + k]; $('#' + x + k).value = ''; } settings({...listed(k), [k]: [...S.settings[k], t], ...dictUp(t, {en, bn})}, 'Added to a list: {0}', [t]); },
   addcol() { const n = val('ac-n'), type = val('ac-t'); if (!n) return; U.typed = {}; if (type === 'people') { if (S.settings.sheetColumns.includes(n)) return toast(T('It is already there')); return settings({sheetColumns: [...S.settings.sheetColumns, n]}, 'Changed the columns of the sheet'); } settings({sheetExtra: [...(S.settings.sheetExtra || []), {k: 'e' + Date.now().toString(36), n, type}]}, 'Changed the columns of the sheet'); },
   login: () => enter(() => S.io.login(val('l-e'), $('#l-p').value), 'work'),
   forgot: () => enter(() => S.io.forgot(val('l-e')).catch(e => { if (e.code !== 'auth/user-not-found') throw e; }), '', () => U.sent = 1),

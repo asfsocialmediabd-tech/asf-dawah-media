@@ -2,6 +2,8 @@
 //   firebase emulators:exec --only firestore "node --test tests/rules.test.js"
 const test = require('node:test'), fs = require('node:fs'), path = require('node:path');
 const {initializeTestEnvironment: init, assertSucceeds: yes, assertFails: no} = require('@firebase/rules-unit-testing');
+// month 0 is the running one in Dhaka, 1 the next
+const mo = i => { const d = new Date(Date.now() + 6 * 36e5); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + i, 1)).toISOString().slice(0, 7); };
 const {doc, getDoc, getDocs, collection, query, where, setDoc, updateDoc, deleteDoc, deleteField, writeBatch} = require('firebase/firestore');
 for (const file of ['firestore.rules', 'firestore.final.rules']) {
   const final = file.includes('final');
@@ -13,7 +15,7 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       const d = c.firestore(), put = (p, x) => setDoc(doc(d, p), x);
       for (const [id, role, approved] of [['boss', 'superadmin', true], ['dir', 'director', true], ['ali', 'member', true], ['bel', 'member', true], ['new', 'member', false], ['ok1', 'member', true], ['pro', 'producer', true], ['con', 'content', true], ['lead', 'r1', true]]) await put('users/' + id, {name: id, role, approved, email: id + '@x.com'});
       await put('tasks/own', own); await put('config/siteSettings', {title: 'x', approvers: {first: 'ok1', final: 'ok1'}, grants: {gear: ['bel'], plan: ['lead']}, roles: {r1: {name: 'লিড', can: ['others']}}});
-      const mon = new Date(Date.now() + 6 * 36e5).toISOString().slice(0, 7), nx = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 7); for (const m of [mon, nx, '2026-01']) await put('plans/' + m, {month: m, items: {}}); await put('gearFree/all', {items: []}); await put('board/notice', {text: 'x'});
+      for (const m of [mo(0), mo(1), mo(2), mo(-1)]) await put('plans/' + m, {month: m, items: {}}); await put('teamPlans/' + mo(1), {month: mo(1), items: {}}); await put('sheetReports/setup', {month: '2026-11', base: '1/1'}); await put('gearFree/all', {items: []}); await put('board/notice', {text: 'x'});
       await put('memberNotes/w', {uid: 'ali', kind: 'warn', text: 'x', by: 'dir', at: '1', read: '', reply: ''}); await put('memberNotes/y', {uid: 'ali', kind: 'why', text: 'x', days: 0, by: 'ali', at: '1'});
       await put('tasks/prod', {uid: 'dir', isPipeline: true, status: 'Ongoing', publishDate: '', readyDate: '', crewUids: ['ali', 'bel'], stages: {a: {uids: ['ali']}, b: {uids: ['bel']}}, stageDone: {}, fixes: {f1: {at: '1:20', text: 'x', done: '', uid: 'dir'}, f2: {at: '2:00', text: 'y', done: '', uid: 'dir'}}});
       await put('gear/g', {name: 'ক্যামেরা'}); await put('bookings/b', {gear: 'g', uid: 'ali', from: '2026-12-01', to: '2026-12-02'}); await put('ideas/i', {uid: 'ali', text: 'x', at: '1', state: 'new'}); await put('notices/n', {to: 'bel', by: 'dir', title: 'x', seen: false}); await put('config/nasheed', {src: 'x'});
@@ -28,7 +30,7 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       for (const p of ['config/siteSettings', 'memberPortfolio/s', 'publicProfiles/ali', 'publicStats/2026-12', 'publicWorks/2026-12']) await yes(getDoc(doc(out, p)));
       await (final ? no : yes)(getDoc(doc(out, 'users/ali'))); await (final ? no : yes)(getDocs(collection(out, 'tasks')));
       await no(getDoc(doc(out, 'messages/m'))); await no(setDoc(doc(out, 'tasks/x'), own)); await no(getDocs(collection(out, 'activity')));
-      for (const c of ['gear', 'bookings', 'ideas', 'notices', 'plans', 'memberNotes', 'gearFree', 'board']) await no(getDocs(collection(out, c)));
+      for (const c of ['gear', 'bookings', 'ideas', 'notices', 'plans', 'memberNotes', 'gearFree', 'board', 'teamPlans', 'sheetReports']) await no(getDocs(collection(out, c)));
     });
     await t.test('signing up', async () => {
       const z = as('zed'), me = {name: 'z', role: 'member', approved: false, email: 'zed@x.com'};
@@ -80,11 +82,22 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       await yes(getDocs(query(collection(con, 'activity'), where('ref', '==', 'prod')))); await no(getDocs(collection(ali, 'activity'))); await yes(setDoc(doc(ali, 'activity/a'), {uid: 'ali'})); await no(setDoc(doc(ali, 'activity/b'), {uid: 'bel'})); await no(setDoc(doc(ali, 'publicWorks/2026-12'), {rows: []})); await yes(setDoc(doc(con, 'publicWorks/2026-12'), {rows: []}));
     });
     await t.test('the plan of a month', async () => {
-      const mon = new Date(Date.now() + 6 * 36e5).toISOString().slice(0, 7), nx = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 7), lead = as('lead'), nw2 = as('new');
-      await yes(getDoc(doc(out, 'plans/' + mon))); for (const m of [nx, '2026-01']) { await no(getDoc(doc(out, 'plans/' + m))); await no(getDoc(doc(nw2, 'plans/' + m))); await yes(getDoc(doc(ali, 'plans/' + m))); }
+      const mon = mo(0), lead = as('lead'), nw2 = as('new');
+      await yes(getDoc(doc(out, 'plans/' + mon))); await yes(getDoc(doc(out, 'plans/' + mo(1)))); for (const m of [mo(2), mo(-1)]) { await no(getDoc(doc(out, 'plans/' + m))); await no(getDoc(doc(nw2, 'plans/' + m))); await yes(getDoc(doc(ali, 'plans/' + m))); }
       await yes(getDocs(collection(ali, 'plans'))); await no(setDoc(doc(out, 'plans/' + mon), {items: {}}));
       for (const u of [ali, as('con')]) await no(updateDoc(doc(u, 'plans/' + mon), {'items.a': {t: 'x'}})); for (const u of [lead, dir, boss]) await yes(updateDoc(doc(u, 'plans/' + mon), {'items.a': {t: 'x'}}));
       await yes(updateDoc(doc(lead, 'config/siteSettings'), {days: []})); await no(updateDoc(doc(lead, 'config/siteSettings'), {title: 'q'})); await no(updateDoc(doc(ali, 'config/siteSettings'), {days: []})); for (const k of ['grants', 'keeper', 'songs', 'offDays']) await no(updateDoc(doc(dir, 'config/siteSettings'), {[k]: 'x'})); await yes(updateDoc(doc(dir, 'config/siteSettings'), {dict: {a: {en: 'b'}}}));
+    });
+    await t.test('team lines of the plan, and the report for the sheet', async () => {
+      const P = 'teamPlans/' + mo(1), R = 'sheetReports/2026-12', lead = as('lead'), con = as('con');
+      for (const u of [out, as('new')]) { await no(getDoc(doc(u, P))); await no(getDocs(collection(u, 'teamPlans'))); }
+      await yes(getDoc(doc(ali, P))); await yes(getDocs(collection(ali, 'teamPlans'))); await no(updateDoc(doc(ali, P), {'items.a': {t: 'x'}})); for (const u of [lead, dir, boss]) await yes(updateDoc(doc(u, P), {'items.a': {t: 'x'}}));
+      for (const u of [out, as('new'), ali, lead, con]) { await no(getDoc(doc(u, 'sheetReports/setup'))); await no(getDocs(collection(u, 'sheetReports'))); await no(setDoc(doc(u, R), {cells: {}})); }
+      for (const u of [dir, boss]) { await yes(getDocs(collection(u, 'sheetReports'))); await yes(setDoc(doc(u, R), {cells: {}})); }
+    });
+    await t.test('duties added after the director\'s role was saved', async () => {
+      const can = async x => yes(updateDoc(doc(boss, 'config/siteSettings'), {'roles.director': x})), N = () => setDoc(doc(dir, 'sheetReports/2026-12'), {cells: {}}), P = () => updateDoc(doc(dir, 'plans/' + mo(0)), {'items.a': {t: 'x'}});
+      await can({can: ['prod']}); await yes(N()); await yes(P()); await can({can: ['prod'], v: 2}); await no(N()); await no(P()); await can({can: ['prod'], off: true}); await no(N()); await yes(updateDoc(doc(boss, 'config/siteSettings'), {'roles.director': deleteField()})); await yes(N());
     });
     await t.test('private notes, the notice, large pictures', async () => {
       const con = as('con'), note = (uid, kind, by) => ({uid, kind, text: 'x', by, at: '2', read: '', reply: ''});

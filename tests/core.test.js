@@ -92,3 +92,31 @@ test('fixed names have an English and a Bangla form; the stored name stays', () 
 test('parts of the home page added later take their place in a saved order', () => {
   const l = C.settings({homeOrder: ['people', 'month']}).homeOrder; assert.equal(l.length, new Set(l).size); assert.ok(l.includes('plan')); assert.ok(l.indexOf('people') < l.indexOf('month'));
 });
+test('the page of one kind of work adds up to the number shown for it', () => {
+  const pub = proj({publishDate: '2026-12-05', status: 'Completed', quantity: 2}), own = (id, uid, category, quantity = 1) => ({id, uid, title: 'কাজ ' + id, status: 'Completed', date: '2026-12-04', month: '2026-12', category, quantity});
+  const rows = C.credits([pub, own('x', 'a', 'শর্টস', 3), own('y', 'b', 'শর্টস'), own('z', 'b', 'মিটিং')], users, cats), s = C.stats(rows, '2026-12'), sum = c => C.works(rows, '2026-12', c).reduce((n, w) => n + w.qty, 0);
+  for (const c in s.cats) assert.equal(sum(c), s.cats[c], c); assert.equal(sum(''), s.total); assert.deepEqual(C.works(rows, '2026-12', 'নাটিকা')[0].uids.sort(), ['a', 'b']);
+});
+test('meetings and copyright are only a number to visitors, until the list is changed', () => {
+  const s = C.settings(); assert.deepEqual(s.quietCats.map(c => C.isQuiet(c, s.quietCats)), s.quietCats.map(() => true)); assert.equal(s.quietCats.length, 3); assert.ok(!C.isQuiet('শর্টস', s.quietCats));
+});
+test('new kinds of work join a saved list once; shooting is offered as four', () => {
+  const l = C.settings({portfolioCategories: ['শর্টস', 'শুটিং', 'অন্যান্য']}).portfolioCategories; for (const c of C.SHOOT) assert.ok(l.includes(c)); assert.equal(l.length, new Set(l).size);
+  assert.ok(!C.settings({portfolioCategories: ['শর্টস'], catsNew: 1}).portfolioCategories.includes(C.SHOOT[0])); assert.ok(!C.pickCats(l).includes('শুটিং')); assert.ok(C.pickCats(['শুটিং']).includes('শুটিং'));
+  assert.deepEqual(['জুমার আলোচনা, অডিটোরিয়াম', 'শায়খের আউটডোর লেকচার', 'আউটডোর শুট', 'স্টুডিও'].map(t => C.SHOOT.indexOf(C.shootOf(t))), [0, 3, 2, 1]);
+});
+test('a number inside a name is not an amount', () => {
+  assert.deepEqual(C.parseLines('Sony FX3\nPoster x3\nপোস্টার ×2').map(x => [x.title, x.qty]), [['Sony FX3', 1], ['Poster', 3], ['পোস্টার', 2]]);
+});
+test('the report has every row of the sheet and counts a work once', () => {
+  const own = (id, uid, category, quantity = 1, title = 'কাজ ' + id) => ({id, uid, title, status: 'Completed', date: '2026-12-04', month: '2026-12', category, quantity});
+  const r = C.report(C.credits([own('x', 'a', 'শর্টস', 3), own('y', 'b', 'শুটিং', 1, 'অডিটোরিয়াম শুটিং'), own('z', 'b', 'টাইটেল ও ক্যাপশন', 2)], users, cats), '2026-12');
+  assert.equal(r.rows.length, 25); assert.deepEqual([r.rows[15], r.rows[8], r.rows[22], r.rows[23], r.rows[24]], [3, 1, '', '', 6]); assert.equal(Object.values(r.rest).reduce((a, b) => a + b), 2);
+  assert.equal(r.rows.slice(0, 24).reduce((a, b) => a + (+b || 0), 0) + 2, r.total); assert.deepEqual([r.people.b.total, r.people.b.shoot, r.people.b.write], [3, 1, 2]);
+});
+test('copied cells keep their places in the sheet, and the colours follow its limits', () => {
+  assert.equal(C.block({B43: 'এক\nদুই', E44: 5}, 'B43:E44'), 'এক দুই\t\t\t\n\t\t\t5'); assert.deepEqual([90, 89, 60, 59].map(n => C.reach(n, 100).c), ['ok', 'mid', 'mid', 'low']); assert.equal(C.reach('', 5), null);
+});
+test('the director keeps duties added later until the role is saved again', () => {
+  const can = d => C.settings({roles: {director: d}}).roles.director.can; assert.ok(['plan', 'notes', 'report'].every(p => can({can: ['prod']}).includes(p))); assert.deepEqual(can({can: ['prod'], v: 2}), ['prod']);
+});
