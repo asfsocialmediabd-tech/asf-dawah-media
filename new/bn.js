@@ -158,7 +158,7 @@ const BN = {
   "By member": "সদস্য অনুযায়ী",
   "Tap a name to open that person’s page.": "নামে চাপলে তাঁর পেজ খুলবে।",
   "Member": "সদস্য",
-  "A production is counted in the month it is published.": "প্রোডাকশন যে মাসে পাবলিশ হয়, সেই মাসে গোনা হয়।",
+  "A production is counted in the month it is published: once for the team, and once for each part a member did.": "প্রোডাকশন যে মাসে পাবলিশ হয়, সেই মাসে গোনা হয়: টিমের হিসাবে একবার, আর যে সদস্য যে অংশ করেছেন তাঁর হিসাবে একবার।",
   "Type two or three letters.": "দুই-তিনটি অক্ষর লিখুন।",
   "Search the last 12 months too": "গত ১২ মাসেও খুঁজুন",
   "A work, a production or a name": "কাজ, প্রোডাকশন বা সদস্যের নাম",

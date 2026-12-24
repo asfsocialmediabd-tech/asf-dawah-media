@@ -13,6 +13,7 @@ test('a production counts only when it is published, once for every role', () =>
   assert.deepEqual(at({readyDate: '2026-12-02', status: 'Ready'}).map(r => r.state), ['ready', 'ready', 'ready']);
   const s = C.stats(at({readyDate: '2026-12-02', publishDate: '2026-12-05', status: 'Completed'}), '2026-12');
   assert.deepEqual(s.members, {a: {total: 2, cats: {'নাটিকা': 1, 'গ্রাফিক ডিজাইন': 1}, days: {5: 2}}, b: {total: 1, cats: {'গ্রাফিক ডিজাইন': 1}, days: {5: 1}}});
+  assert.deepEqual([s.total, s.cats, s.days], [1, {'নাটিকা': 1}, {5: 1}]);
 });
 test('the same work on the sheet and on the profile is counted once', () => {
   const pub = proj({publishDate: '2026-12-05', status: 'Completed'}), own = o => ({id: 'o', uid: 'a', title: ' গল্প। ', status: 'Completed', date: '2026-12-04', month: '2026-12', category: 'নাটিকা', quantity: 1, ...o}), n = o => C.stats(C.credits([pub, own(o)], users, cats), '2026-12').members.a.total;

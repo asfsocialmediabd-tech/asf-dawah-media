@@ -79,7 +79,7 @@ const Core = (() => {
   }
   function category(raw, cats) {
     const c = cleanCat(raw), exact = cats.find(x => cleanCat(x).toLowerCase() === c.toLowerCase());
-    return cleanCat(exact || cats.find(x => matches(c, x)) || c) || 'অন্যান্য';
+    return cleanCat(exact || cats.find(x => matches(c, x)) || (/^lecture$/i.test(c) ? 'লেকচার' : c)) || 'অন্যান্য';
   }
   const rawCat = t => t.productionType || t.contentType || t.category || '';
   const roleCat = (t, col) => {
@@ -141,7 +141,7 @@ const Core = (() => {
     for (const t of tasks) if (t.isPipeline) {
       const p = phase(t), state = {published: 'done', ready: 'ready'}[p] || (status(t) === 'running' ? 'run' : 'wait'), title = cleanTitle(t.title), date = p === 'published' ? t.publishDate || t.readyDate || t.date || '' : p === 'ready' ? t.readyDate || t.date || '' : t.date || '';
       for (const s of stages(t, users)) for (const uid of s.uids) {
-        rows.push({id: t.id, k: s.k, uid, title, cat: category(roleCat(t, s.col), cats), qty: qty(t), date, month: month(t), done: p === 'published', state, stage: s.n, col: s.col, due: t.dueDate || '', t});
+        rows.push({id: t.id, k: s.k, uid, title, cat: category(roleCat(t, s.col), cats), base: category(rawCat(t), cats), qty: qty(t), date, month: month(t), done: p === 'published', state, stage: s.n, col: s.col, due: t.dueDate || '', t});
         const n = norm(title); if (n) (sheet.get(uid + n) || sheet.set(uid + n, []).get(uid + n)).push(t);
       }
     }
@@ -165,12 +165,15 @@ const Core = (() => {
     return like;
   }
   const sum = rows => rows.reduce((n, r) => n + r.qty, 0);
-  // {total, cats: {category: n}, days: {day: n}, members: {uid: {total, cats, days}}} for one month
+  // {total, cats: {category: n}, days: {day: n}, members: {uid: {total, cats, days}}} for one month.
+  // Everyone on a production gets it on their own count; the team's total has it once, under the production's own category.
   function stats(rows, ym) {
-    const out = {total: 0, cats: {}, days: {}, members: {}}, add = (o, k, n) => o[k] = (o[k] || 0) + n;
+    const out = {total: 0, cats: {}, days: {}, members: {}}, seen = new Set(), add = (o, k, n) => o[k] = (o[k] || 0) + n;
     for (const r of rows) if (r.done && r.month === ym) {
       const m = out.members[r.uid] ||= {total: 0, cats: {}, days: {}}, d = r.date?.startsWith(ym) ? +r.date.slice(8) : 1;
-      out.total += r.qty; m.total += r.qty; add(out.cats, r.cat, r.qty); add(m.cats, r.cat, r.qty); add(out.days, d, r.qty); add(m.days, d, r.qty);
+      m.total += r.qty; add(m.cats, r.cat, r.qty); add(m.days, d, r.qty);
+      if (seen.has(r.id)) continue; seen.add(r.id);
+      out.total += r.qty; add(out.cats, r.base || r.cat, r.qty); add(out.days, d, r.qty);
     }
     return out;
   }
