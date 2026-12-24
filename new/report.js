@@ -13,9 +13,9 @@ function repAuto(ym, deep = 0) {
   Core.KPIS.forEach((k, i) => { const n = ROW0 + i; c['F' + n] = r.rows[i]; c['E' + n] = old ? old['F' + n] : was ? was[i]?.[1] : count[i]; c['D' + n] = old?.['D' + n] || base?.rows[i]?.[0] || ''; });
   const rest = Object.entries(r.rest).sort((a, b) => b[1] - a[1]); c['J' + (ROW0 + Core.KPIS.length - 1)] = rest.length ? `এর মধ্যে ${rest.map(([k, n]) => `${Core.nameIn('bn', k)} ${Core.bn(n)}টি`).join(', ')}` : '';
   // the plan of this month against what became of it: seven lines in the sheet, whatever is more goes in the last one
-  const say = x => x.t + (x.n > 1 ? ` (${Core.bn(x.d || 0)}/${Core.bn(x.n)})` : ''), st = x => Core.planDone(x) ? 'হয়েছে' : (x.d || 0) > 0 ? 'আংশিক' : 'হয়নি', done = Core.planList(S.openPlan(ym)), fit = done.length > 7 ? [...done.slice(0, 6), done.slice(6)] : done;
+  const say = x => x.t + (x.n > 1 ? ` (${Core.bn(x.d || 0)}/${Core.bn(x.n)})` : ''), st = x => Core.planDone(x) ? 'হয়েছে' : (x.d || 0) > 0 ? 'আংশিক' : 'হয়নি', done = Core.planList(S.sharedPlan(ym)), fit = done.length > 7 ? [...done.slice(0, 6), done.slice(6)] : done;
   fit.forEach((x, i) => { const l = [].concat(x); c['B' + (43 + i)] = l.map(say).join('; '); c['C' + (43 + i)] = l.every(Core.planDone) ? 'হয়েছে' : l.some(y => st(y) !== 'হয়নি') ? 'আংশিক' : 'হয়নি'; });
-  const next = Core.planList(S.openPlan(Core.addMonths(ym, 1))), fit2 = next.length > 17 ? [...next.slice(0, 16), next.slice(16)] : next;
+  const next = Core.planList(S.sharedPlan(Core.addMonths(ym, 1))), fit2 = next.length > 17 ? [...next.slice(0, 16), next.slice(16)] : next;
   fit2.forEach((x, i) => { const l = [].concat(x), n = 52 + i; c['B' + n] = l.map(y => y.t).join('; '); c['C' + n] = l.length === 1 ? x.n || 1 : l.reduce((a, y) => a + (y.n || 1), 0); c['E' + n] = [...new Set(l.map(y => y.uid && S.user(y.uid) ? nm(S.user(y.uid)) : '').filter(Boolean))].join(', '); c['H' + n] = l.length === 1 && x.due ? x.due.split('-').reverse().join('/') : ''; });
   // who did what, a line for each member
   ['নাম', 'মোট', 'ভিডিও', 'ডিজাইন', 'শুটিং', 'লেখা', 'অন্যান্য'].forEach((h, i) => c['ABCDEFG'[i] + 86] = h);

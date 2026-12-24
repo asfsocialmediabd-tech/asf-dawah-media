@@ -1011,5 +1011,9 @@ const BN = {
   "It can be changed again": "এখন আবার বদলানো যাবে",
   "Fill in the monthly report for the Google Sheet": "গুগল শিটের মাসিক রিপোর্ট তৈরি করা",
   "Report of {0} was sent": "{0} মাসের রিপোর্ট পাঠানো হয়েছে",
+  "Visitors see the plan of {0}": "{0} মাসের পরিকল্পনা বাইরের সবাই দেখবে",
+  "Visitors do not see the plan of {0}": "{0} মাসের পরিকল্পনা বাইরের কেউ দেখবে না",
+  "Visitors see it now": "এখন বাইরের সবাই দেখবে",
+  "Visitors do not see it now": "এখন শুধু টিম দেখবে",
   "Report of {0} was opened again": "{0} মাসের রিপোর্ট আবার খোলা হয়েছে"
 };
