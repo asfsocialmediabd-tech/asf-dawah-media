@@ -33,7 +33,7 @@ const pickCats = () => Core.pickCats(cats()), ownCats = () => Core.ownCats(cats(
 const rowName = r => !S.isIn && quietC(r.cat, r.base) ? Core.show(r.cat) : r.title || (quietC(r.cat, r.base) ? Core.show(r.cat) : T('No name yet'));
 // each category has its own soft colour, the same everywhere
 const catTag = c => { const i = cats().indexOf(c); return c ? `<span class="cl" style="--h:${Math.round((i < 0 ? hash(c) % 36 : i) * 137.5) % 360}">${esc(Core.show(c))}</span>` : ''; };
-const catURL = (c, ym) => `monthly/${ym}/${Core.slugify(Core.nameIn('en', c)) || encodeURIComponent(c)}`;
+const catSlug = c => Core.slugify(Core.nameIn('en', c)) || encodeURIComponent(c), catURL = (c, ym) => `monthly/${ym}/${catSlug(c)}`;
 
 const TITLES = {home: 'Home', works: 'Our Work', video: 'Our Work', team: 'Team', member: 'Team', login: 'Team login', forgot: 'Forgot password?', signup: 'New account', work: 'My Work', add: 'Add work', edit: 'Correct work', mine: 'All my work', production: 'Production', project: 'Production', monthly: 'Monthly', profile: 'Profile', show: 'Add to the portfolio', admin: 'Dashboard', more: 'Menu', search: 'Search', ideas: 'Idea box', gear: 'Equipment', item: 'Equipment', lend: 'Equipment', slip: 'Equipment', notices: 'Notifications', plan: 'Plan of the month', approvals: 'Needs your approval', gsheet: 'Google Sheet', memberwork: 'All work', category: 'Monthly'};
 const PARENT = {add: 'work', edit: 'work', mine: 'work', approvals: 'work', gsheet: 'work', project: 'production', member: 'team', memberwork: 'team', show: 'team', item: 'gear', lend: 'gear', slip: 'gear', profile: 'more', notices: 'more', video: 'works', category: 'monthly'};
@@ -42,14 +42,20 @@ const MENU = ['home', 'production', 'monthly', 'team', 'works'];
 // Inside, a member has only their own things. Those who look after everybody have every page; a permission adds just its own page.
 // The rest of the site opens for a member as it does for a visitor.
 let IN = false; // whether the page being drawn stands inside, beside the menu
+// Somebody logged in walks through the public site as everybody does, and steps inside by My Work. From there the menu
+// beside the page keeps them inside, until they go to the home page or press the public menu.
+let inside = true; try { inside = sessionStorage.getItem('dm-in') !== '0'; } catch {}
+const step = v => { inside = v; try { sessionStorage.setItem('dm-in', v ? '1' : '0'); } catch {} };
+const editBtn = () => S.isIn && !IN && mayIn('production') ? H`<button class="b" data-a="stepin">${ic('edit')}Open to edit</button>` : '';
 const full = () => S.can('others'), NEEDS = {production: ['prod', 'approve', 'publish'], monthly: ['export'], category: ['export'], plan: ['plan'], team: [], works: []};
 const mayIn = p => full() || !NEEDS[p] || NEEDS[p].some(S.can);
 const NAV = () => [['work', txt('nav.work'), 'work'], [mURL(S.me.id), T('My month'), 'star', 'mine'], ...MENU.slice(1).map((k, i) => [k, txt('menu.' + k), ['production', 'report', 'team', 'play'][i]]), ['plan', txt('plan.h'), 'cal'], ...(S.can('gear') ? [['gear', T('Equipment'), 'gear']] : []), ['ideas', T('Idea box'), 'idea'], ...(isDesk() ? [['admin', T('Dashboard'), 'admin']] : [])].filter(x => mayIn(x[0]));
 const isDesk = () => ['lists', 'site', 'data', 'others', 'notes'].some(S.can);
-// Addresses: #production, #project-ID, and for a member #team/rakib and #team/rakib/work/2026-12. The older #member-ID still opens.
+// Addresses: #production, #project-ID, and for a member #team/rakib, #team/rakib/2026-12 and #team/rakib/work/2026-12,
+// with a day or a category at the end when the list is of that alone. The older #member-ID still opens.
 function route() {
   let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch {}
-  const [a, s, w, m] = h.split('/'); if (a === 'team' && s) return {p: w === 'work' ? 'memberwork' : 'member', id: (bySlug(s) || s) + (w === 'work' && /^\d{4}-\d\d$/.test(m || '') ? '-' + m : '')};
+  const [a, s, w, m, ...f] = h.split('/'), isM = x => /^\d{4}-\d\d$/.test(x || ''); if (a === 'team' && s) { const work = w === 'work', ym = work ? m : w; return {p: work ? 'memberwork' : 'member', id: (bySlug(s) || s) + (isM(ym) ? '-' + ym : ''), only: work ? f.join('/') : ''}; }
   if (a === 'monthly' && /^\d{4}-\d\d$/.test(s || '') && w) return {p: 'category', id: h.slice(8)};
   const [p, ...x] = h.split('-'), id = x.join('-'); if (p === 'member' && /-\d{4}-\d\d$/.test(id)) return {p: 'memberwork', id};
   return TITLES[p] && !['memberwork', 'category'].includes(p) ? {p, id} : {p: 'home', id: ''};
@@ -73,7 +79,7 @@ const isNew = w => (w.createdAt || w.month || '').slice(0, 10) >= Core.addDays(t
 const worksGrid = ws => ws.length ? `<div class="works">${ws.map(w => `<a href="#video-${w.id}">${pic(w.title, {url: w.url, style: vt(w.id), x: mark(w)})}<div><h3>${esc(w.title)}</h3><small>${esc(Core.show(Core.category(w.category, cats())))}</small></div></a>`).join('')}</div>` : empty(T('New work will appear here soon.'));
 const pickWorks = k => k === 'new' ? [...S.works].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')) : [...S.works].sort((a, b) => (b.popular !== false) - (a.popular !== false));
 const worksTabs = () => H`<div class="seg">${press('pop', U.wk !== 'new', 'wk', T('Popular'))}${press('new', U.wk === 'new', 'wk', T('Recent'))}</div>`;
-const bars = (o, max = 99) => { const l = Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, max), m = Math.max(1, ...l.map(x => x[1])); return `<ul class="bars">${l.map(([n, v]) => `<li><span>${esc(Core.show(n))}</span><i style="width:${v / m * 100}%"></i><b>${nf(v)}</b></li>`).join('')}</ul>`; };
+const bars = (o, max = 99, to) => { const l = Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, max), m = Math.max(1, ...l.map(x => x[1])); return `<ul class="bars">${l.map(([n, v]) => `<li>${to ? `<a href="#${to(n)}">` : ''}<span>${esc(Core.show(n))}</span><i style="width:${v / m * 100}%"></i><b>${nf(v)}</b>${to ? '</a>' : ''}</li>`).join('')}</ul>`; };
 const shell = body => IN ? body : `${solid()}<div class="wrap pub">${body}</div>${foot()}`;
 const daysIn = ym => Core.daysBetween(ym + '-01', Core.addMonths(ym, 1) + '-01');
 const monthNav = (p, ym, extra = '') => { const now = today().slice(0, 7), u = typeof p === 'function' ? p : k => `${p}-${k}`; return H`<div class="mnav"><a class="ib" href="#${u(Core.addMonths(ym, -1))}" aria-label="Month before">${ic('back')}</a><b>${Core.monthName(ym)}</b>${ym < now ? H`<a class="ib" href="#${u(Core.addMonths(ym, 1))}" aria-label="Next month">${ic('next')}</a>` : '<span class="ib"></span>'}${extra}</div>`; };

@@ -12,20 +12,21 @@ function page() {
   else if (S.auth === 'wait') p = 'splash';
   else if (S.auth !== 'in') p = {new: 'finish', pending: 'pending'}[S.auth] || 'login';
   else if ((p === 'admin' && !isDesk()) || (p === 'gsheet' && !S.can('report'))) p = 'work';
-  const at = p === 'category' ? id.slice(0, 7) : ['monthly', 'mine', 'memberwork', 'admin', 'gsheet'].includes(p) && /\d{4}-\d\d$/.test(id) && ymOf(id); if (at) for (const n of [0, -1]) S.io.loadMonth(Core.addMonths(at, n));
+  const at = p === 'category' ? id.slice(0, 7) : ['monthly', 'mine', 'member', 'memberwork', 'admin', 'gsheet'].includes(p) && /\d{4}-\d\d$/.test(id) && ymOf(id); if (at) for (const n of [0, -1]) S.io.loadMonth(Core.addMonths(at, n));
   return {p, id};
 }
 V.splash = () => `<div class="splash">${logo()}</div>`;
-// one's own page, one's own work and the productions one is on (or has to approve) always open inside
+// one's own page, one's own work and the productions one is on (or has to approve) open inside, after stepping inside
 const mineP = (p, id) => ['member', 'memberwork'].includes(p) && id.replace(/-\d{4}-\d\d$/, '') === S.me.id;
 const ownP = (p, id) => ['member', 'memberwork'].includes(p) ? mineP(p, id) : p === 'project' ? mayIn('production') || (t => t && (crewHas(t, S.me.id) || canApprove(state(t).step)))(S.prods.find(t => t.id === id)) : mayIn(p);
-const INSIDE = (p, id) => S.isIn && !['home', 'video', 'login', 'forgot', 'signup'].includes(p) && (full() || ownP(p, id));
+const INSIDE = (p, id) => S.isIn && !['home', 'video', 'login', 'forgot', 'signup'].includes(p) && (inside || !OPEN.includes(p)) && (full() || ownP(p, id));
 function render(enter) {
   if (document.activeElement?.dataset.tx) { U.late = 1; return; } // somebody is rewriting words on the page
   const {p, id} = page(), spots = !enter && !calm.matches ? where2() : null, app = $('#app'), mine = S.isIn && mineP(p, id), on = mine ? mURL(S.me.id) : PARENT[p] || p, act = document.activeElement, had = act?.id && app.contains(act) && {id: act.id, a: act.type === 'text' || act.tagName === 'TEXTAREA' || act.type === 'search' ? act.selectionStart : null};
   document.title = `${T(TITLES[p] || 'Team login')} | Dawah Media${CONFIG.demo ? ' sample' : ''}`;
   const kept = {}; app.querySelectorAll('[data-keep]').forEach(e => kept[e.dataset.keep] = e.scrollLeft);
   const secret = enter ? [] : [...app.querySelectorAll('input[type=password]')].filter(e => e.id && e.value).map(e => [e.id, e.value]); // never kept anywhere, only carried over
+  if (p === 'home') step(false); else if (S.isIn && !OPEN.includes(p)) step(true);
   IN = INSIDE(p, id); paint(); const body = V[p](id), bar = IN ? NAV() : [];
   app.innerHTML = p === 'admin' ? body : IN ? H`<div class="app p-${p}"><nav class="rail ${bar.length < 5 ? 'few' : ''}" aria-label="Main menu"><a class="bl" href="#home" aria-label="Home page">${logo()}</a>${bar.map(([k, n, i, c]) => `<a href="#${k}" class="k-${c || k}" ${k === on ? 'aria-current="page"' : ''}>${ic(i)}<span>${esc(n)}</span></a>`).join('')}<a href="#more" class="k-more" ${on === 'more' ? 'aria-current="page"' : ''}>${ic('more')}<span>More</span></a><div class="end"><a class="me" href="#profile">${av(S.me.id)}<span>${esc(nm(S.me))}<small>${esc(Core.show(S.me.designation))}</small></span></a></div></nav><main><div class="bar noprint"><a class="gs" href="#search">${ic('find')}<span>${full() ? T('Search everything') : T('Search your work')}</span></a>${bell()}${langBtn()}${themeBtn()}</div>${CONFIG.demo ? as() : ''}${body}</main></div>` : body + liveBar();
   app.classList.toggle('in', !!enter);
@@ -86,7 +87,8 @@ Object.assign(A, {
   sound: () => Sound.toggle(), theme: () => { U.theme = isDark() ? 'light' : 'dark'; keep('dm-theme', U.theme); setTheme(); }, lang: () => { Lang.set(Lang.now === 'en' ? 'bn' : 'en'); closeList(); S.changed(); },
   nasheed: () => { Sound.song ? Sound.quiet() : songNow(); render(); return 1; }, nextsong: () => { songNow(1); return 1; },
   as: v => { S.io.as(v); U.d = fresh(); U.live = 0; U.typed = {}; go('work'); return 1; }, play: () => { toast(T('On the real site the video plays here')); return 1; },
-  filter: v => U.filter = v, vv: v => U.vv = v, vt: v => U.vt = v, allcats: () => U.ac = !U.ac, grid: () => U.grid = !U.grid, wk: v => U.wk = v, day: v => U.day = v, deep: () => { U.deep = 1; for (let i = 2; i < 13; i++) S.io.loadMonth(Core.addMonths(today().slice(0, 7), -i)); }, print: () => { CONFIG.demo ? toast(T('On the real site the PDF is made here')) : print(); return 1; },
+  filter: v => U.filter = v, vv: v => U.vv = v, vt: v => U.vt = v, allcats: () => U.ac = !U.ac, grid: () => U.grid = !U.grid, wk: v => U.wk = v, deep: () => { U.deep = 1; for (let i = 2; i < 13; i++) S.io.loadMonth(Core.addMonths(today().slice(0, 7), -i)); }, print: () => { CONFIG.demo ? toast(T('On the real site the PDF is made here')) : print(); return 1; },
+  stepin: () => step(true),
   // own work
   pick: v => { U.pick = U.pick === v ? '' : v; }, cat: v => { Object.assign(U.d, {cat: v, catSet: 1}); U.pick = ''; }, qty: v => { const l = lines(); U.d.qty = Math.min(999, Math.max(1, (l[0]?.qty || U.d.qty) + +v)); if (l.length === 1) { U.typed['q-t'] = l[0].title; } }, date: v => { Object.assign(U.d, {date: v, dateSet: 1}); U.pick = ''; }, flip: () => { const l = lines(), done = (l[0]?.status || U.d.status) === 'Completed'; U.d.status = done ? 'Ongoing' : 'Completed'; if (l.length === 1) U.typed['q-t'] = l[0].title + (l[0].qty > 1 ? ` x${l[0].qty}` : ''); },
   plat: v => { const now = U.d.platSet ? U.d.plat : lines()[0]?.plat || []; U.d.plat = toggle(now, v); U.d.platSet = 1; }, eplat: v => U.e.plat = toggle(U.e.plat, v),
@@ -148,6 +150,7 @@ const roleSet = (k, up, text, v) => settings({roles: {...S.raw.roles, [k]: {...C
 function bin(col, item, title, to) { run(S.bin(col, item, title), T('“{0}” moved to the trash', title), () => S.restore(S.trash.find(x => x.id === item.id) || {id: item.id, col, title, data: (({id, ...d}) => d)(item)})); if (to) go(to); }
 
 document.addEventListener('click', e => {
+  if (e.target.closest('.top a, footer a')) step(false);
   const w = canLive() && e.target.closest('[data-tx]'), im = canLive() && e.target.closest('[data-img]');
   if (im) { e.preventDefault(); const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.dataset.upload = im.dataset.img; f.onchange = () => takeImage(f); f.click(); return; }
   if (w) { e.preventDefault(); if (w.isContentEditable) return; w.textContent = txt(w.dataset.tx); w.contentEditable = 'plaintext-only'; w.focus(); getSelection().selectAllChildren(w); return; }
@@ -268,14 +271,15 @@ document.addEventListener('pointerdown', e => { if (list && !e.target.closest('#
 
 let where = location.hash;
 function arrive() {
-  const {p, id} = route(); closeList(); if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.hist = null; U.day = ''; U.play = U.big = U.why = U.pe = U.me = U.bm = ''; U.allnotes = 0; where = location.hash; }
+  const {p, id} = route(); closeList(); if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.hist = null; U.play = U.big = U.why = U.pe = U.me = ''; U.allnotes = 0; where = location.hash; }
   U.d = fresh(p === 'add' && Core.isDate(id) && id <= today() ? id : today()); if (p === 'edit') U.e = {}; U.sel = []; U.more = 0; U.pick = ''; U.paste = 0;
   if (p === 'notices' && S.isIn) { keep('dm-due', dueKey()); U.fresh = new Set(S.notices.filter(n => !n.seen).map(n => n.id)); S.readNotices().catch(() => {}); }
   if (p !== 'home') Sound.quiet(); if (!['home', 'works', 'team', 'login', 'signup', 'forgot', 'video'].includes(p)) U.live = 0;
-  const draw = () => { render(1); scrollTo(0, 0); };
+  const draw = () => { render(1); try { history.replaceState({in: inside}, ''); } catch {} scrollTo(0, 0); };
   document.startViewTransition && !calm.matches && !document.hidden ? document.startViewTransition(draw).ready.catch(() => {}) : draw();
 }
-addEventListener('hashchange', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); arrive(); });
+// Back and forward return to the page as it was, inside or not. The public menu and footer never lead inside.
+addEventListener('hashchange', () => { const was = history.state?.in; if (was !== undefined) step(was); document.querySelectorAll('dialog[open]').forEach(d => d.close()); arrive(); });
 // The home picture follows the pointer a little, layer by layer.
 addEventListener('pointermove', e => { const h = $('.hero') || $('.gart'); if (!h || calm.matches || e.pointerType === 'touch') return; h.style.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); h.style.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3)); });
 // The menu stays at the top: clear over the picture, solid and slimmer after scrolling a little.
