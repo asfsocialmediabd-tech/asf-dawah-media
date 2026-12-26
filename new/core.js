@@ -112,6 +112,25 @@ const Core = (() => {
   const HALL = new RegExp(['অডিটোরিয়াম', 'auditorium', 'হালাকা', 'halaqa', 'নাসিহা', 'নসীহা', 'নসিহা', 'জুমা', 'ফজর', 'মসজিদ', 'আলোচনা', 'প্রোগ্রাম', 'ইমাম প্রশিক্ষ', 'নামাজ', 'সালাত', 'রিইউনি'].map(same).join('|'), 'i');
   const isShoot = c => ['শুটিং', 'ভিডিও শুটিং ও ক্যামেরা অপারেশন'].some(x => same(x) === same(c));
   // The kind to offer for new work: an old general shooting becomes one of the four, when the list has them.
+  // "Lost Sunnah" is a project: its number is the number of episodes made, and those are the cards of the Production sheet.
+  // Work written under that name that is not an episode is counted as what it really is. A clip is the usual one, so
+  // that is also the answer when the title does not say. Nothing stored is changed.
+  const LOST = same('হারিয়ে যাওয়া সুন্নাহ'), isLost = c => same(cleanCat(c)) === LOST, says = l => new RegExp(l.map(same).join('|'), 'i');
+  const CLIP = says(['ক্লিপ', 'clip', 'রিল', 'reel', 'শর্ট', 'short']), CAM = says(['শুটিং', 'শ্যুটিং', 'শুট', 'shoot', 'স্টুডিও', 'studio', 'ক্যামেরা', 'camera', 'রেকর্ড', 'record', 'সেটআপ', 'সেটাপ', 'set ?up', 'সেট প্রস্তুত']), DRAWN = says(['থাম্বনেইল', 'thumb', 'পোস্টার', 'poster', 'ফটোকার্ড', 'photo ?card', 'গ্রাফিক', 'graphic', 'ডিজাইন', 'design']);
+  const EPISODE = new RegExp(`(?:${LOST}|lost sunnah)[^\\d]{0,25}?(\\d+)|${same('পর্ব')}[\\s:_–—-]*(\\d+)|(\\d+)\\s*(?:ম|তম|${same('য়')})\\s*${same('পর্ব')}`, 'i');
+  const episode = title => { const m = en(same(title)).match(EPISODE); return m ? +(m[1] || m[2] || m[3]) : 0; };
+  function lostKind(t, cats) {
+    const x = same(t.title), job = [t.category, t.contentType].find(c => c && !isLost(c)) || '', is = re => re.test(x) || re.test(same(job));
+    if (CLIP.test(x)) return category('শর্টস', cats);
+    if (t.isPipeline) return category(LOST, cats);
+    if (is(CAM)) return cats.includes('শুটিং') ? 'শুটিং' : pickOf('শুটিং', x, cats);
+    if (is(DRAWN)) return category('গ্রাফিক ডিজাইন', cats);
+    return category(episode(x) ? LOST : 'শর্টস', cats);
+  }
+  const ofLost = title => /lost sunnah/i.test(title) || same(title).includes(LOST);
+  const kindOf = (t, cats) => isLost(category(rawCat(t), cats)) ? lostKind(t, cats) : category(rawCat(t), cats);
+  // the kinds a person can choose for their own work
+  const ownCats = cats => pickCats(cats).filter(c => !isLost(c));
   const pickCats = cats => cats.some(c => SHOOT.includes(c)) ? cats.filter(c => !isShoot(c)) : cats;
   const pickOf = (cat, title, cats) => isShoot(cat) && cats.includes(shootOf(title)) ? shootOf(title) : cat;
   function category(raw, cats) {
@@ -174,18 +193,23 @@ const Core = (() => {
   // counted once and in the same way everywhere. A production counts for everybody on it when it is published.
   const norm = t => en(cleanTitle(t)).toLowerCase().replace(/[\s\-–—_:;,.।'"“”|()[\]]+/g, '');
   function credits(tasks, users, cats) {
-    const rows = [], sheet = new Map();
+    const rows = [], sheet = new Map(), made = new Map();
     for (const t of tasks) if (t.isPipeline) {
-      const p = phase(t), state = {published: 'done', ready: 'ready'}[p] || (status(t) === 'running' ? 'run' : 'wait'), title = cleanTitle(t.title), date = p === 'published' ? t.publishDate || t.readyDate || t.date || '' : p === 'ready' ? t.readyDate || t.date || '' : t.date || '';
-      for (const s of stages(t, users)) for (const uid of s.uids) {
-        rows.push({id: t.id, k: s.k, uid, title, cat: category(roleCat(t, s.col), cats), base: category(rawCat(t), cats), qty: qty(t), date, month: month(t), done: p === 'published', state, stage: s.n, col: s.col, due: t.dueDate || '', t});
+      const p = phase(t), state = {published: 'done', ready: 'ready'}[p] || (status(t) === 'running' ? 'run' : 'wait'), title = cleanTitle(t.title), base = kindOf(t, cats), date = p === 'published' ? t.publishDate || t.readyDate || t.date || '' : p === 'ready' ? t.readyDate || t.date || '' : t.date || '';
+      const team = stages(t, users); if (isLost(base) && episode(title)) made.set(episode(title), team.flatMap(s => s.uids));
+      for (const s of team) for (const uid of s.uids) {
+        const c = category(roleCat(t, s.col), cats);
+        rows.push({id: t.id, k: s.k, uid, title, cat: isLost(c) ? base : c, base, qty: qty(t), date, month: month(t), done: p === 'published', state, stage: s.n, col: s.col, due: t.dueDate || '', t});
         const n = norm(title); if (n) (sheet.get(uid + n) || sheet.set(uid + n, []).get(uid + n)).push(t);
       }
     }
     for (const t of tasks) if (!t.isPipeline) {
       // the same work written twice, on the sheet and by the person: the sheet counts
       if (!t.notDup && sheet.get(t.uid + norm(t.title))?.some(p => near(p, t.date))) continue;
-      const done = isDone(t); rows.push({id: t.id, uid: t.uid, title: cleanTitle(t.title), cat: category(rawCat(t), cats), qty: qty(t), date: t.date || '', month: month(t), done, state: done ? 'done' : t.status === 'Pending' ? 'wait' : 'run', t});
+      // An episode is one work for the team, whoever writes it: the card on the sheet, or the month's first entry when there is no card.
+      const cat = kindOf(t, cats), n = isLost(cat) && isDone(t) ? episode(t.title) : 0, card = made.get(n), at = n + '|' + month(t), had = card || made.get(at); if (n && card?.includes(t.uid) && !t.notDup) continue;
+      if (n && !had) made.set(at, [t.uid]);
+      const done = isDone(t); rows.push({id: t.id, uid: t.uid, title: cleanTitle(t.title), cat, ...(n && had ? {part: true} : {}), qty: qty(t), date: t.date || '', month: month(t), done, state: done ? 'done' : t.status === 'Pending' ? 'wait' : 'run', t});
     }
     return rows;
   }
@@ -209,7 +233,7 @@ const Core = (() => {
     for (const r of rows) if (r.done && r.month === ym) {
       const m = out.members[r.uid] ||= {total: 0, cats: {}, days: {}}, d = r.date?.startsWith(ym) ? +r.date.slice(8) : 1;
       m.total += r.qty; add(m.cats, r.cat, r.qty); add(m.days, d, r.qty);
-      if (seen.has(r.id)) continue; seen.add(r.id);
+      if (r.part || seen.has(r.id)) continue; seen.add(r.id);
       out.total += r.qty; add(out.cats, r.base || r.cat, r.qty); add(out.days, d, r.qty);
     }
     return out;
@@ -217,7 +241,7 @@ const Core = (() => {
   // Every finished work of a month, one line each with everybody on it. Counted like the team's total, so a list of one kind adds up to its number.
   function works(rows, ym, cat = '') {
     const m = new Map();
-    for (const r of rows) if (r.done && r.month === ym) {
+    for (const r of rows) if (r.done && r.month === ym && !r.part) {
       const x = m.get(r.id); if (x) { if (!x.uids.includes(r.uid)) x.uids.push(r.uid); continue; }
       m.set(r.id, {id: r.id, title: r.title, cat: r.base || r.cat, qty: r.qty, date: r.date, uids: [r.uid], pipe: !!r.stage, link: r.t?.isPipeline ? link(r.t.publishLink) || r.link || '' : open1(r.t?.link) || r.link || ''});
     }
@@ -240,6 +264,7 @@ const Core = (() => {
   // title itself, then what this person does most. Returns {cat, row}; row is the earlier work it was learned from.
   function guess(title, rows, cats) {
     const w = words(title), n = {}; let best, score = 0;
+    if (ofLost(title) && CLIP.test(same(title)) && cats.includes('শর্টস')) return {cat: 'শর্টস', row: rows.find(r => r.cat === 'শর্টস')};
     rows.forEach(r => n[r.cat] = (n[r.cat] || 0) + 1);
     if (w.length) for (const r of rows) { const v = words(r.title), hit = w.filter(x => v.includes(x)).length, k = hit / Math.max(w.length, v.length) + (r.title === title ? 1 : 0); if (hit && k > score) { score = k; best = r; } }
     if (best && score >= .5 && cats.includes(best.cat)) return {cat: best.cat, row: best};
@@ -389,6 +414,6 @@ const Core = (() => {
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, open1, isQuiet, isShoot, shootOf, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, open1, isQuiet, isShoot, shootOf, isLost, ofLost, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;
