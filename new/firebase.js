@@ -92,7 +92,7 @@ S.on(() => {
   clearTimeout(timer); timer = setTimeout(share, 4000);
 });
 let seen, busy, filled;
-const SHAPE = 2; // goes up when the public copy changes, so that older months are written again
+const SHAPE = 3; // goes up when the public copy changes, so that older months are written again
 // Meetings and copyright matters: visitors learn how many there were, never what they were about.
 const hush = r => [r.cat, r.base].some(c => Core.isQuiet(c, S.settings.quietCats));
 const openLink = r => { if (!r.done || hush(r)) return {}; const l = r.stage ? Core.link(r.t.publishLink) : Core.open1(r.t.link); return l ? {link: l} : {}; };
@@ -113,7 +113,7 @@ async function share() {
     for (const u of people) put('p' + u.id, 'publicProfiles', u.id, {name: u.name || '', nameBn: u.nameBn || '', slug: u.slug || '', designation: u.designation || '', bio: u.bio || '', photo: u.photo || '', sortOrder: u.sortOrder || 999});
     for (const k of Object.keys(sent)) if (k[0] === 'p' && !ids.has(k)) { b.delete(ref('publicProfiles', k.slice(1))); delete sent[k]; n++; }
     for (const m of months) {
-      const rows = S.rows.filter(r => r.done ? r.month === m : show && m === now).map(r => ({id: r.id, uid: r.uid, title: hush(r) ? '' : r.title, cat: r.cat, qty: r.qty, date: r.date, state: r.state, stage: r.stage ? r.col : '', col: r.col || '', ...(r.base && r.base !== r.cat ? {base: r.base} : {}), ...openLink(r)}));
+      const rows = S.rows.filter(r => r.done ? r.month === m : show && m === now).map(r => ({id: r.id, uid: r.uid, title: hush(r) ? '' : r.title, cat: r.cat, qty: r.qty, date: r.date, state: r.state, stage: r.stage ? r.col : '', col: r.col || '', ...(r.base && r.base !== r.cat ? {base: r.base} : {}), ...(r.part ? {part: true} : {}), ...openLink(r)}));
       const sheet = S.prods.filter(t => Core.month(t) === m || (m === now && Core.phase(t) !== 'published')).filter(t => !Core.isQuiet(Core.category(Core.rawCat(t), S.settings.portfolioCategories), S.settings.quietCats)).map(sheetRow);
       if (m < Core.addMonths(now, -2) && !rows.length && !sheet.length) continue;
       put('s' + m, 'publicStats', m, {month: m, v: SHAPE, ...Core.stats(S.rows, m)}); put('w' + m, 'publicWorks', m, {month: m, v: SHAPE, rows, sheet});

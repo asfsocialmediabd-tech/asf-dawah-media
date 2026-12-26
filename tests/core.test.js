@@ -117,3 +117,15 @@ test('the report has every row of the sheet and counts a work once', () => {
 test('the director keeps duties added later until the role is saved again', () => {
   const can = d => C.settings({roles: {director: d}}).roles.director.can; assert.ok(['plan', 'notes', 'report'].every(p => can({can: ['prod']}).includes(p))); assert.deepEqual(can({can: ['prod'], v: 2}), ['prod']);
 });
+test('Lost Sunnah counts episodes only: clips are shorts, studio work is shooting, an episode is counted once', () => {
+  const L = 'হারিয়ে যাওয়া সুন্নাহ', card = o => proj({id: 'e12', title: L + '-১২', productionType: L, publishDate: '2026-11-20', status: 'Completed', ...o});
+  let n = 0; const own = (uid, title, o) => ({id: 'w' + ++n, uid, title, status: 'Completed', date: '2026-11-21', month: '2026-11', category: L, productionType: L, quantity: 1, ...o});
+  const st = l => C.stats(C.credits(l, users, cats), '2026-11');
+  assert.deepEqual(st([card(), own('a', 'ক্লিপ বের করা', {quantity: 5}), own('a', 'আজানের সুন্নাহ'), own('b', 'স্টুডিও ও ক্যামেরা সেটআপ'), own('b', 'মরণব্যাধি', {category: 'গ্রাফিক ডিজাইন, থাম্বনেইল ও ফটোকার্ড'})]).cats, {[L]: 1, 'শর্টস': 6, 'স্টুডিও ও অন্যান্য শুটিং': 1, 'গ্রাফিক ডিজাইন': 1});
+  assert.deepEqual(st([card({title: L + ' ১২ থেকে রিলস', quantity: 4})]).cats, {'শর্টস': 4});
+  // written by hand as well: the card counts; without a card the entry itself is the episode, once for the team
+  const twice = st([card(), own('a', 'প্রিয় নবীর হারিয়ে যাওয়া সুন্নাহ। পর্ব- ১২'), own('c', L + ' পর্ব ১২')]); assert.equal(twice.cats[L], 1); assert.equal(twice.total, 1); assert.equal(twice.members.c.cats[L], 1); assert.equal(twice.members.a.total, 2);
+  const none = [own('a', L + ' পর্ব-০৭'), own('b', L + ' ৭ম পর্ব')]; assert.equal(st(none).cats[L], 1); assert.equal(C.works(C.credits(none, users, cats), '2026-11').length, 1);
+  assert.equal(st([card({publishDate: '', readyDate: '2026-11-20', status: 'Ready'}), own('c', L + ' ১২')]).total, 0);
+  assert.equal(C.episode('সেট প্রস্তুত ও রেকর্ড করেছি ২ পর্ব'), 0); assert.ok(!C.ownCats(cats).includes(L)); assert.equal(C.guess(L + ' থেকে ৩টি ক্লিপ', [], cats).cat, 'শর্টস');
+});
