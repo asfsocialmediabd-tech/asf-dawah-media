@@ -35,8 +35,8 @@ const rowName = r => !S.isIn && quietC(r.cat, r.base) ? Core.show(r.cat) : r.tit
 const catTag = c => { const i = cats().indexOf(c); return c ? `<span class="cl" style="--h:${Math.round((i < 0 ? hash(c) % 36 : i) * 137.5) % 360}">${esc(Core.show(c))}</span>` : ''; };
 const catURL = (c, ym) => `monthly/${ym}/${Core.slugify(Core.nameIn('en', c)) || encodeURIComponent(c)}`;
 
-const TITLES = {home: 'Home', works: 'Our Work', video: 'Our Work', team: 'Team', member: 'Team', login: 'Team login', forgot: 'Forgot password?', signup: 'New account', work: 'My Work', add: 'Add work', edit: 'Correct work', mine: 'All my work', production: 'Production', project: 'Production', monthly: 'Monthly', profile: 'Profile', show: 'Add to the portfolio', admin: 'Dashboard', more: 'Menu', search: 'Search', ideas: 'Idea box', gear: 'Equipment', item: 'Equipment', lend: 'Equipment', slip: 'Equipment', notices: 'Notifications', plan: 'Plan of the month', approvals: 'Needs your approval', memberwork: 'All work', category: 'Monthly'};
-const PARENT = {add: 'work', edit: 'work', mine: 'work', approvals: 'work', project: 'production', member: 'team', memberwork: 'team', show: 'team', item: 'gear', lend: 'gear', slip: 'gear', profile: 'more', notices: 'more', video: 'works', category: 'monthly'};
+const TITLES = {home: 'Home', works: 'Our Work', video: 'Our Work', team: 'Team', member: 'Team', login: 'Team login', forgot: 'Forgot password?', signup: 'New account', work: 'My Work', add: 'Add work', edit: 'Correct work', mine: 'All my work', production: 'Production', project: 'Production', monthly: 'Monthly', profile: 'Profile', show: 'Add to the portfolio', admin: 'Dashboard', more: 'Menu', search: 'Search', ideas: 'Idea box', gear: 'Equipment', item: 'Equipment', lend: 'Equipment', slip: 'Equipment', notices: 'Notifications', plan: 'Plan of the month', approvals: 'Needs your approval', gsheet: 'Google Sheet', memberwork: 'All work', category: 'Monthly'};
+const PARENT = {add: 'work', edit: 'work', mine: 'work', approvals: 'work', gsheet: 'work', project: 'production', member: 'team', memberwork: 'team', show: 'team', item: 'gear', lend: 'gear', slip: 'gear', profile: 'more', notices: 'more', video: 'works', category: 'monthly'};
 const OPEN = ['home', 'works', 'video', 'production', 'project', 'monthly', 'team', 'member', 'memberwork', 'category', 'plan', 'login', 'forgot', 'signup'];
 const MENU = ['home', 'production', 'monthly', 'team', 'works'];
 // Inside, a member has only their own things. Those who look after everybody have every page; a permission adds just its own page.
@@ -45,7 +45,7 @@ let IN = false; // whether the page being drawn stands inside, beside the menu
 const full = () => S.can('others'), NEEDS = {production: ['prod', 'approve', 'publish'], monthly: ['export'], category: ['export'], plan: ['plan'], team: [], works: []};
 const mayIn = p => full() || !NEEDS[p] || NEEDS[p].some(S.can);
 const NAV = () => [['work', txt('nav.work'), 'work'], [mURL(S.me.id), T('My month'), 'star', 'mine'], ...MENU.slice(1).map((k, i) => [k, txt('menu.' + k), ['production', 'report', 'team', 'play'][i]]), ['plan', txt('plan.h'), 'cal'], ...(S.can('gear') ? [['gear', T('Equipment'), 'gear']] : []), ['ideas', T('Idea box'), 'idea'], ...(isDesk() ? [['admin', T('Dashboard'), 'admin']] : [])].filter(x => mayIn(x[0]));
-const isDesk = () => ['lists', 'site', 'data', 'others', 'notes', 'report'].some(S.can);
+const isDesk = () => ['lists', 'site', 'data', 'others', 'notes'].some(S.can);
 // Addresses: #production, #project-ID, and for a member #team/rakib and #team/rakib/work/2026-12. The older #member-ID still opens.
 function route() {
   let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch {}

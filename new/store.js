@@ -155,10 +155,8 @@ const Store = (() => {
     planDrop: (ym, k) => S.planPut(ym, {[k]: io().DEL}),
     // What was left goes to the next month; the old month remembers that it was left.
     async planMove(ym) { const next = Core.addMonths(ym, 1), left = Core.planSum(S.plan(ym)).left.filter(x => !x.moved); if (!left.length) return; await S.planAdd(next, left.map(x => ({t: x.t, n: x.n > 1 ? Math.max(1, x.n - (x.d || 0)) : 1, uid: x.uid, team: !!x.team && !x.hid}))); await S.planPut(ym, Object.fromEntries(left.map(({k, ...x}) => [k, {...x, moved: true}]))); return left.length; },
-    // ---- the monthly report: only what was written by hand is kept, and the whole of it once it has been sent
-    repSet: (ym, cells) => S.reports[ym] ? io().update('sheetReports', ym, Object.fromEntries(Object.entries(cells).map(([k, v]) => ['cells.' + k, v === null ? io().DEL : v]))) : io().create('sheetReports', {month: ym, cells: Object.fromEntries(Object.entries(cells).filter(x => x[1] !== null)), kept: null, sent: null}, ym),
-    async repSend(ym, kept) { if (!S.reports[ym]) await S.repSet(ym, {}); await io().update('sheetReports', ym, {kept, sent: {at: now(), by: S.me.id, name: S.me.name}}); note('Report of {0} was sent', [ym]); },
-    async repOpen(ym) { await io().update('sheetReports', ym, {kept: null, sent: null}); note('Report of {0} was opened again', [ym]); },
+    // ---- the monthly report: only what was written by hand is kept
+    repSet: (ym, cells) => S.reports[ym] ? io().update('sheetReports', ym, Object.fromEntries(Object.entries(cells).map(([k, v]) => ['cells.' + k, v === null ? io().DEL : v]))) : io().create('sheetReports', {month: ym, cells: Object.fromEntries(Object.entries(cells).filter(x => x[1] !== null))}, ym),
     // ---- equipment and its slips
     saveGear: (id, g) => id ? io().update('gear', id, g) : io().create('gear', {state: 'here', ...g, createdAt: now()}), addGear: list => io().createMany('gear', list.map((g, i) => ({state: 'here', cond: 'good', serial: '', note: '', kind: '', ...g, createdAt: new Date(Date.now() + i).toISOString()}))), dropGear: id => io().remove('gear', id),
     lend(b) { const no = Math.max(0, ...S.bookings.map(x => x.no || 0)) + 1; return io().create('bookings', {...b, no, uid: S.me.id, by: S.me.name, createdAt: now()}); },
