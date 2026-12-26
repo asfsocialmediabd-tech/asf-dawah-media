@@ -28,8 +28,10 @@ function render(enter) {
   const secret = enter ? [] : [...app.querySelectorAll('input[type=password]')].filter(e => e.id && e.value).map(e => [e.id, e.value]); // never kept anywhere, only carried over
   if (p === 'home') step(false); else if (S.isIn && !OPEN.includes(p)) step(true);
   IN = INSIDE(p, id); paint(); const body = V[p](id), bar = IN ? NAV() : [];
+  const set = app.querySelector('.set');
   app.innerHTML = p === 'admin' ? body : IN ? H`<div class="app p-${p}"><nav class="rail ${bar.length < 5 ? 'few' : ''}" aria-label="Main menu"><a class="bl" href="#home" aria-label="Home page">${logo()}</a>${bar.map(([k, n, i, c]) => `<a href="#${k}" class="k-${c || k}" ${k === on ? 'aria-current="page"' : ''}>${ic(i)}<span>${esc(n)}</span></a>`).join('')}<a href="#more" class="k-more" ${on === 'more' ? 'aria-current="page"' : ''}>${ic('more')}<span>More</span></a><div class="end"><a class="me" href="#profile">${av(S.me.id)}<span>${esc(nm(S.me))}<small>${esc(Core.show(S.me.designation))}</small></span></a></div></nav><main><div class="bar noprint"><a class="gs" href="#search">${ic('find')}<span>${full() ? T('Search everything') : T('Search your work')}</span></a>${bell()}${langBtn()}${themeBtn()}</div>${CONFIG.demo ? as() : ''}${body}</main></div>` : body + liveBar();
   app.classList.toggle('in', !!enter);
+  steady(set);
   for (const [k, v] of Object.entries(U.typed)) { const el = document.getElementById(k); if (el && !el.readOnly && el.type !== 'file') el.type === 'checkbox' ? el.checked = v : el.value = v; }
   for (const [k, v] of secret) { const el = document.getElementById(k); if (el) el.value = v; }
   app.querySelectorAll('.grow').forEach(grow); app.querySelectorAll('details[data-d]').forEach(e => { if (U.od.has(e.dataset.d)) e.open = true; else if (U.oc.has(e.dataset.d)) e.open = false; });
@@ -288,7 +290,16 @@ function arrive() {
 // Back and forward return to the page as it was, inside or not. The public menu and footer never lead inside.
 addEventListener('hashchange', () => { const was = history.state?.in; if (was !== undefined) step(was); document.querySelectorAll('dialog[open]').forEach(d => d.close()); arrive(); });
 // The home picture follows the pointer a little, layer by layer.
-addEventListener('pointermove', e => { const h = $('.hero') || $('.gart'); if (!h || calm.matches || e.pointerType === 'touch') return; h.style.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); h.style.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3)); });
+// The layers of the picture at the top follow the pointer softly, each by its own depth.
+const lean = {to: [0, 0], at: [0, 0], on: false};
+const layers = () => document.querySelectorAll(':is(.hero,.gart)>.set>:is(.ly1,.ly2,.ly3)').forEach(g => { const [x, y] = {ly1: [14, 8], ly2: [26, 0], ly3: [70, 14]}[g.classList[0]]; g.style.transform = `translate(${(-x * lean.at[0]).toFixed(2)}px,${(-y * lean.at[1]).toFixed(2)}px)`; });
+const follow = () => { let far = 0; lean.at = lean.at.map((v, i) => { const d = lean.to[i] - v; far = Math.max(far, Math.abs(d)); return v + d * .06; }); layers(); lean.on = far > .002 && !!$('.set'); if (lean.on) requestAnimationFrame(follow); };
+addEventListener('pointermove', e => { if (calm.matches || e.pointerType === 'touch' || !$('#app .set')) return; lean.to = [e.clientX / innerWidth - .5, e.clientY / innerHeight - .5]; if (!lean.on) { lean.on = true; requestAnimationFrame(follow); } });
+// The page is written anew whenever something changes. The picture is kept, and its movements go on from where they were.
+function steady(was) {
+  const set = $('#app .set'); if (!set) return; if (was && was !== set && was.dataset.hero === set.dataset.hero) set.replaceWith(was);
+  layers(); $('#app .set').getAnimations?.({subtree: true}).forEach(a => { if (a.effect.getTiming().iterations === Infinity) a.startTime = 0; });
+}
 // The menu stays at the top: clear over the picture, solid and slimmer after scrolling a little.
 const slim = () => document.documentElement.classList.toggle('sc', scrollY > 24); addEventListener('scroll', slim, {passive: true}); slim();
 // Opened from the icon on the phone: somebody already logged in starts at their own work, everybody else at the home page.
