@@ -411,7 +411,7 @@ footer .wrap{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px;padding
 .app main>.bar{position:sticky;top:0;z-index:25;background:var(--bg);padding-block:10px;margin-block:-10px 0}.sc .app main>.bar{box-shadow:0 1px 0 var(--line)}
 
 /* ---- home: from dark green to light in soft steps */
-.hero::after{content:"";position:absolute;inset:auto 0 0;height:34px;background:var(--m1);border-radius:50% 50% 0 0/100% 100% 0 0;z-index:1}
+.hero::after{content:"";position:absolute;inset:auto 0 -1px;height:35px;background:var(--m1);border-radius:50% 50% 0 0/100% 100% 0 0;z-index:1}
 :root{--m1:light-dark(#e3f0d3,#0f2619);--m2:light-dark(#f3f8ec,#0a1a12);--mink:light-dark(#173c1f,#e3f2d8)}
 .month{background:linear-gradient(var(--m1),light-dark(#ebf4df,#0d2117));color:var(--mink)}.month .ib{color:inherit}.month .ib:hover{background:light-dark(#0000000d,#ffffff1c)}.month p{color:light-dark(#4c6549,#b4cbb4)}
 .month .big{font-size:clamp(84px,12vw,156px);color:light-dark(var(--btn),var(--mint))}.month .line .ln1{stroke:var(--g)}.month .line :is(.ar,circle){fill:var(--g)}
