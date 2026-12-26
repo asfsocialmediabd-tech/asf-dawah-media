@@ -1,0 +1,17 @@
+{
+  "name": "Dawah Media",
+  "short_name": "Dawah Media",
+  "description": "The team, its productions and its work.",
+  "id": "./",
+  "start_url": "./?app",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#143d1f",
+  "theme_color": "#143d1f",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [{"name": "Add work", "url": "./#work", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}]
+}

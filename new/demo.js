@@ -18,6 +18,7 @@
   own('rk', d(-7), 'শুটিং', 'মাসিক হালাকা রেকর্ডিং', 1); own('rk', d(-5), 'স্টুডিও ও অন্যান্য শুটিং', 'স্টুডিওতে গ্রিন স্ক্রিন রেকর্ড', 2); S.tasks.push({...S.tasks.find(t => t.uid === 'tn' && t.category === 'শর্টস'), id: id('t'), title: 'এক মিনিটে সালাম', date: d(-2), month: d(-2).slice(0, 7), quantity: 1, link: 'https://www.youtube.com/watch?v=abcdefghijk'});
   own('tn', d(-1), 'শর্টস', 'এক মিনিটে আদব: পর্ব ৮', 1, 'Ongoing'); own('nf', d(0), 'গ্রাফিক ডিজাইন', 'বই পড়ার কার্ড', 2, 'Ongoing'); own('sk', d(0), 'কন্টেন্ট পাবলিশ', 'আজ রাতের ঘোষণা', 1, 'Ongoing');
   own('tn', d(0), 'লেকচার', 'শীতের রাতের গল্প', 1, 'Ongoing');
+  { const [l] = S.tasks.filter(t => t.uid === 'tn' && t.category === 'লেকচার' && t.date >= today.slice(0, 7) + '-01' && t.date < today); if (l) { l.title = 'সময়ের মূল্য নিয়ে আলোচনা'; l.quantity = 1; own('tn', l.date, 'শর্টস', 'সময়ের মূল্য: প্রথম ক্লিপ', 2); S.tasks.at(-1).from = l.id; own('nf', l.date, 'গ্রাফিক ডিজাইন', 'সময়ের মূল্য নিয়ে কার্ড', 1); S.tasks.at(-1).from = l.id; } }
   // title, category, days from today when it began, people, how far (0..3 stages done, r ready, c Co-Ord tick, f Final tick, p published), more
   const pr = (title, cat, start, who, how, o = {}) => {
     const st = Object.entries(who).map(([col, u]) => ({n: col, col, uids: [].concat(u).filter(x => S.user(x)), out: [].concat(u).filter(x => !S.user(x))})), f = Core.stageFields(st, S.users), k = 'rcfp'.indexOf(how) + 1, end = o.end ?? -1, order = Core.FLOW.filter(c => who[c]), stageDone = {};

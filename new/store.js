@@ -6,7 +6,7 @@ const Store = (() => {
   };
   let queued = false; const subs = [];
   S.on = f => subs.push(f);
-  S.changed = () => { S.cache = S.sheet = S.slugMap = null; if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f()); }); } };
+  S.changed = () => { S.cache = S.sheet = S.slugMap = S.madeOf = null; if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f()); }); } };
   // Visitors see a small public copy; signed-in people see the work itself. The sample has everything in memory.
   const whole = () => S.isIn || CONFIG.demo;
   Object.defineProperties(S, {
@@ -19,8 +19,9 @@ const Store = (() => {
     // approved people, in the order the admin chose
     people: {get: () => (whole() ? S.users.filter(u => u.approved || u.role === 'superadmin') : [...S.profiles]).sort((a, b) => (a.sortOrder || 999) - (b.sortOrder || 999))},
     prods: {get: () => (S.sheet ||= whole() ? S.tasks.filter(t => t.isPipeline) : [...new Map(Object.values(S.pub).flatMap(m => m.sheet || []).map(t => [t.id, {...t, isPipeline: true}])).values()])},
-    rows: {get: () => (S.cache ||= whole() ? Core.credits(S.tasks, S.folk, S.settings.portfolioCategories) : Object.entries(S.pub).flatMap(([month, m]) => (m.rows || []).map((r, i) => ({...r, id: r.id || month + i, month, done: r.state === 'done', stage: Core.show(r.stage), t: {isPipeline: !!r.stage, publishLink: r.stage ? r.link : '', link: r.stage ? '' : r.link}}))))}
+    rows: {get: () => (S.cache ||= whole() ? Core.credits(S.tasks, S.folk, S.settings.portfolioCategories) : Object.entries(S.pub).flatMap(([month, m]) => (m.rows || []).map((r, i) => ({...r, id: r.id || month + i, month, done: r.state === 'done', stage: Core.show(r.stage), t: {isPipeline: !!r.stage, publishLink: r.stage ? r.link : '', link: r.stage ? '' : r.link, from: r.from}}))))}
   });
+  S.made = () => S.madeOf ||= Core.made(S.rows); // long videos with what was cut from them
   // A permission comes from the role, or is given to one person by name (the monthly plan, the equipment).
   S.slugs = () => S.slugMap ||= Core.slugs(S.people);
   S.can = p => S.isSuper || (S.isIn && (!!S.settings.roles[S.me?.role]?.can.includes(p) || !!S.settings.grants[p]?.includes(S.me.id)));
@@ -59,9 +60,9 @@ const Store = (() => {
     // ---- own work
     addWork: list => io().createMany('tasks', list.map(w => ({
       uid: S.me.id, memberName: S.me.name, memberRole: S.me.designation || '', date: w.date, month: w.date.slice(0, 7), category: w.cat, productionType: w.cat,
-      title: w.title, platform: w.platform || '', status: w.status || 'Completed', isPipeline: false, quantity: w.qty, rating: 0, createdAt: now(), ...(w.link ? {link: w.link} : {}), ...(w.notDup ? {notDup: true} : {})
+      title: w.title, platform: w.platform || '', status: w.status || 'Completed', isPipeline: false, quantity: w.qty, rating: 0, createdAt: now(), ...(w.link ? {link: w.link} : {}), ...(w.from ? {from: w.from} : {}), ...(w.notDup ? {notDup: true} : {})
     }))),
-    editWork: (id, w) => io().update('tasks', id, {title: w.title, date: w.date, month: w.date.slice(0, 7), category: w.cat, productionType: w.cat, platform: w.platform, status: w.status, quantity: w.qty, link: w.link || ''}),
+    editWork: (id, w) => io().update('tasks', id, {title: w.title, date: w.date, month: w.date.slice(0, 7), category: w.cat, productionType: w.cat, platform: w.platform, status: w.status, quantity: w.qty, link: w.link || '', ...(w.from === undefined ? {} : {from: w.from})}),
     setWork: (id, done) => io().update('tasks', id, done ? {status: 'Completed', date: today(), month: today().slice(0, 7)} : {status: 'Ongoing'}),
     patchWork: (id, up) => io().update('tasks', id, up),
     // ---- production. A new row is empty except for its starting date.

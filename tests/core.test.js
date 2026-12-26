@@ -129,3 +129,10 @@ test('Lost Sunnah counts episodes only: clips are shorts, studio work is shootin
   assert.equal(st([card({publishDate: '', readyDate: '2026-11-20', status: 'Ready'}), own('c', L + ' ১২')]).total, 0);
   assert.equal(C.episode('সেট প্রস্তুত ও রেকর্ড করেছি ২ পর্ব'), 0); assert.ok(!C.ownCats(cats).includes(L)); assert.equal(C.guess(L + ' থেকে ৩টি ক্লিপ', [], cats).cat, 'শর্টস');
 });
+test('clips and cards stand under the long video they came from, only when somebody said so', () => {
+  let n = 0; const w = (title, cat, o) => ({id: 'x' + ++n, uid: 'a', title, status: 'Completed', date: '2026-12-10', month: '2026-12', category: cat, quantity: 1, ...o}), made = l => C.made(C.credits(l, users, cats));
+  const l = w('রোজার ফজিলত', 'লেকচার'), l2 = w('দাড়ি রাখা', 'বড় ভিডিও', {noClips: true}), out = made([l, w('রোজার ফজিলত', 'বড় ভিডিও', {uid: 'b', date: '2026-12-11'}), l2, w('ক্লিপ', 'শর্টস', {from: l.id, quantity: 3}), w('কার্ড', 'গ্রাফিক ডিজাইন', {from: 'x3'}), w('রোজার ফজিলত ক্লিপ', 'শর্টস'), w('হারানো', 'শর্টস', {from: 'gone'})]);
+  assert.deepEqual(out.map(s => [s.title, s.parts.length, s.clips, s.skip, s.uids.join()]).sort(), [['দাড়ি রাখা', 0, 0, true, 'a'], ['রোজার ফজিলত', 2, 3, false, 'a,b']]);
+  const L = 'হারিয়ে যাওয়া সুন্নাহ', ep = made([proj({id: 'e14', title: L + ' - 14', productionType: L, publishDate: '2026-12-11', status: 'Completed'}), w(L + ' ১৪ থেকে রিলস', 'শর্টস', {quantity: 4}), w(L + ' ১৫ থেকে রিলস', 'শর্টস')]);
+  assert.deepEqual(ep.map(s => [s.id, s.clips]), [['e14', 4]]);
+});

@@ -12,7 +12,7 @@ function page() {
   else if (S.auth === 'wait') p = 'splash';
   else if (S.auth !== 'in') p = {new: 'finish', pending: 'pending'}[S.auth] || 'login';
   else if ((p === 'admin' && !isDesk()) || (p === 'gsheet' && !S.can('report'))) p = 'work';
-  const at = p === 'category' ? id.slice(0, 7) : ['monthly', 'mine', 'member', 'memberwork', 'admin', 'gsheet'].includes(p) && /\d{4}-\d\d$/.test(id) && ymOf(id); if (at) for (const n of [0, -1]) S.io.loadMonth(Core.addMonths(at, n));
+  const at = p === 'category' ? id.slice(0, 7) : ['monthly', 'mine', 'member', 'memberwork', 'admin', 'gsheet', 'lectures'].includes(p) && /\d{4}-\d\d$/.test(id) && ymOf(id); if (at) for (const n of [0, -1]) S.io.loadMonth(Core.addMonths(at, n));
   return {p, id};
 }
 V.splash = () => `<div class="splash">${logo()}</div>`;
@@ -82,6 +82,11 @@ const val = id => (document.getElementById(id)?.value || '').trim();
 const link1 = u => !u || Core.link(u) || (toast(T('The link must begin with https://')), false);
 
 // Each action gets (value, click). Returning 1 means the page need not be drawn again.
+// a picture that cannot be loaded leaves the drawing behind it
+document.addEventListener('error', e => { if (e.target.matches?.('.pic img')) e.target.remove(); }, true);
+let asked = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); asked = e; });
+const asApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const phoneSay = () => /iphone|ipad|ipod/i.test(navigator.userAgent) ? T('In Safari press the Share button, then “Add to Home Screen”.') : T('Open the menu of the browser (three dots), then press “Add to Home screen” or “Install app”.');
 Object.assign(A, {
   undo: () => { const u = undo; $('#toast').hidden = true; u?.(); return 1; },
   sound: () => Sound.toggle(), theme: () => { U.theme = isDark() ? 'light' : 'dark'; keep('dm-theme', U.theme); setTheme(); }, lang: () => { Lang.set(Lang.now === 'en' ? 'bn' : 'en'); closeList(); S.changed(); },
@@ -89,10 +94,12 @@ Object.assign(A, {
   as: v => { S.io.as(v); U.d = fresh(); U.live = 0; U.typed = {}; go('work'); return 1; }, play: () => { toast(T('On the real site the video plays here')); return 1; },
   filter: v => U.filter = v, vv: v => U.vv = v, vt: v => U.vt = v, allcats: () => U.ac = !U.ac, grid: () => U.grid = !U.grid, wk: v => U.wk = v, deep: () => { U.deep = 1; for (let i = 2; i < 13; i++) S.io.loadMonth(Core.addMonths(today().slice(0, 7), -i)); }, print: () => { CONFIG.demo ? toast(T('On the real site the PDF is made here')) : print(); return 1; },
   stepin: () => step(true),
+  // the browser's own question about putting the site on the phone; where there is none, the way to do it is told
+  install: async () => { if (!asked) return toast(phoneSay()); asked.prompt(); const r = await asked.userChoice; asked = null; if (r.outcome === 'accepted') toast(T('Done. The icon is on your phone.')); render(); return 1; },
   // own work
   pick: v => { U.pick = U.pick === v ? '' : v; }, cat: v => { Object.assign(U.d, {cat: v, catSet: 1}); U.pick = ''; }, qty: v => { const l = lines(); U.d.qty = Math.min(999, Math.max(1, (l[0]?.qty || U.d.qty) + +v)); if (l.length === 1) { U.typed['q-t'] = l[0].title; } }, date: v => { Object.assign(U.d, {date: v, dateSet: 1}); U.pick = ''; }, flip: () => { const l = lines(), done = (l[0]?.status || U.d.status) === 'Completed'; U.d.status = done ? 'Ongoing' : 'Completed'; if (l.length === 1) U.typed['q-t'] = l[0].title + (l[0].qty > 1 ? ` x${l[0].qty}` : ''); },
   plat: v => { const now = U.d.platSet ? U.d.plat : lines()[0]?.plat || []; U.d.plat = toggle(now, v); U.d.platSet = 1; }, eplat: v => U.e.plat = toggle(U.e.plat, v),
-  again: v => { const t = S.tasks.find(t => t.id === v), n = Core.cleanTitle(t.title); U.typed['q-t'] = Core.nextTitle(n) || n; const k = Core.kindOf(t, cats()); Object.assign(U.d, Core.isLost(k) ? {cat: '', catSet: 0} : {cat: k, catSet: 1}, {qty: Core.qty(t), plat: platList(t.platform), platSet: 1}); render(); $('#q-t').focus(); return 1; },
+  again: v => { const t = S.tasks.find(t => t.id === v), n = Core.cleanTitle(t.title); U.typed['q-t'] = Core.nextTitle(n) || n; const k = Core.kindOf(t, cats()); Object.assign(U.d, Core.isLost(k) ? {cat: '', catSet: 0} : {cat: k, catSet: 1}, {from: t.from || '', qty: Core.qty(t), plat: platList(t.platform), platSet: 1}); render(); $('#q-t').focus(); return 1; },
   dupsame: v => { U.typed['q-t'] = (U.typed['q-t'] || '').split('\n').filter(l => Core.parseLines(l)[0]?.title !== v).join('\n'); toast(T('Good. It is counted once, from the sheet.')); }, dupnew: v => { (U.d.fine ||= []).push(v); },
   twinsame: v => { const t = S.tasks.find(t => t.id === v); bin('tasks', t, Core.cleanTitle(t.title)); return 1; }, twinnew: v => { run(S.patchWork(v, {notDup: true}), T('Both are counted'), () => S.patchWork(v, {notDup: false})); return 1; },
   ownDone: (v, e) => { cheer(e); const t = S.tasks.find(t => t.id === v), was = {status: t.status, date: t.date, month: t.month}; run(S.setWork(v, true), T('Finished and counted for today'), () => S.io.update('tasks', v, was)); return 1; },
@@ -231,7 +238,7 @@ Object.assign(F, {
     if (!r) { U.typed['q-t'] = typed; U.d = was; }
     render(); if (matchMedia('(pointer:fine)').matches) $('#q-t')?.focus();
   },
-  async edit() { const id = route().id, url = val('e-l'); if (!link1(url)) return; if (await run(S.editWork(id, {title: val('e-t'), date: val('e-d'), cat: val('e-c'), status: val('e-s'), qty: Math.max(1, +val('e-n') || 1), link: url, platform: U.e.plat.join(', ')}), T('Saved'))) go('work'); },
+  async edit() { const id = route().id, url = val('e-l'); if (!link1(url)) return; if (await run(S.editWork(id, {title: val('e-t'), date: val('e-d'), cat: val('e-c'), status: val('e-s'), ...($('#e-f') ? {from: val('e-f')} : {}), qty: Math.max(1, +val('e-n') || 1), link: url, platform: U.e.plat.join(', ')}), T('Saved'))) go('work'); },
   async paste() { const l = readPaste(val('p-x')); if (!l.length) return toast(T('Paste the rows first')); delete U.typed['p-x']; U.paste = 0; const r = await run(S.newRows(l), T('{0} added to the sheet', N(l.length, 'row')), async ids => { for (const id of ids) await S.bin('tasks', S.tasks.find(t => t.id === id), ''); }); if (r) cheer(); render(); },
   reject() { const why = val('r-t'); if (!why) { toast(T('Please write why')); return $('#r-t').focus(); } const t = S.tasks.find(t => t.id === route().id); delete U.typed['r-t']; run(S.tick(t.id, state(t).step, false, why), T('Sent back with the reason'), x => x()); },
   async publish() { const url = val('u-l'), id = route().id, d = val('u-d'); if (!link1(url)) return; if (url) await S.patchProject(id, {publishLink: url}); delete U.typed['u-l']; publish(id, d); },
@@ -284,6 +291,9 @@ addEventListener('hashchange', () => { const was = history.state?.in; if (was !=
 addEventListener('pointermove', e => { const h = $('.hero') || $('.gart'); if (!h || calm.matches || e.pointerType === 'touch') return; h.style.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); h.style.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3)); });
 // The menu stays at the top: clear over the picture, solid and slimmer after scrolling a little.
 const slim = () => document.documentElement.classList.toggle('sc', scrollY > 24); addEventListener('scroll', slim, {passive: true}); slim();
+// Opened from the icon on the phone: somebody already logged in starts at their own work, everybody else at the home page.
+let fromIcon = /[?&]app\b/.test(location.search) && !location.hash;
+S.on(() => { if (fromIcon && S.auth !== 'wait') { fromIcon = false; if (S.isIn && route().p === 'home') go('work'); } });
 let shown; S.on(() => { const k = S.auth; render(shown !== k); shown = k; });
 if (route().p === 'add') U.d = fresh(Core.isDate(route().id) ? route().id : today());
 // The videos for the monitor on the home page. What came last time is shown at once, and stays when nothing comes.

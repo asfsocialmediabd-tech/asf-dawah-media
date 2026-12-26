@@ -522,3 +522,5 @@ footer .wrap{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px;padding
 @media(max-width:680px){.m3{grid-template-columns:minmax(0,1fr)}.msum span{margin-inline-start:10px}}
 .two2{opacity:0;animation:tvf 18s infinite}.two2:first-child{opacity:1}@keyframes tvf{0%{opacity:0}5%,50%{opacity:1}55%,100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.two2{animation:none}}
+.lec summary{display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer}.lec summary>span:first-child{display:grid;gap:2px;min-width:0}.lec summary b{font-size:18px}.lec[open] summary{margin-bottom:14px}.lec select,.picker select{max-width:100%}.lec .tag{flex:none}
+@media(max-width:680px){.lec summary{align-items:start;flex-direction:column;gap:8px}}

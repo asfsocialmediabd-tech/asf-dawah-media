@@ -27,15 +27,23 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
     const as = (u, x) => env.authenticatedContext(u, {email: u + '@x.com', ...x}).firestore(), out = env.unauthenticatedContext().firestore();
     const ali = as('ali'), bel = as('bel'), dir = as('dir'), boss = as('boss'), nw = as('new'), ap = as('ok1'), T = 'tasks/prod';
     await t.test('visitor', async () => {
-      for (const p of ['config/siteSettings', 'memberPortfolio/s', 'publicProfiles/ali', 'publicStats/2026-12', 'publicWorks/2026-12']) await yes(getDoc(doc(out, p)));
+      for (const p of [final ? 'config/public' : 'config/siteSettings', 'memberPortfolio/s', 'publicProfiles/ali', 'publicStats/2026-12', 'publicWorks/2026-12']) await yes(getDoc(doc(out, p)));
       await (final ? no : yes)(getDoc(doc(out, 'users/ali'))); await (final ? no : yes)(getDocs(collection(out, 'tasks')));
+      if (final) { await no(getDoc(doc(out, 'config/siteSettings'))); await no(getDocs(collection(out, 'config'))); await no(getDocs(collection(out, 'users'))); await no(getDoc(doc(out, 'tasks/own'))); await no(getDocs(collection(out, 'meetings'))); }
+      for (const p of ['config/public', 'publicProfiles/ali', 'publicWorks/2026-12', 'publicStats/2026-12', 'portfolio/x', 'users/x', 'messages/x', 'plans/2026-12', 'other/x']) await no(setDoc(doc(out, p), {title: 'hacked'}));
       await no(getDoc(doc(out, 'messages/m'))); await no(setDoc(doc(out, 'tasks/x'), own)); await no(getDocs(collection(out, 'activity')));
       for (const c of ['gear', 'bookings', 'ideas', 'notices', 'plans', 'memberNotes', 'gearFree', 'board', 'teamPlans', 'sheetReports']) await no(getDocs(collection(out, c)));
     });
     await t.test('signing up', async () => {
       const z = as('zed'), me = {name: 'z', role: 'member', approved: false, email: 'zed@x.com'};
       await no(setDoc(doc(z, 'users/zed'), {...me, role: 'superadmin'})); await no(setDoc(doc(z, 'users/zed'), {...me, approved: true})); await no(setDoc(doc(z, 'users/zed'), {...me, email: 'boss@x.com'}));
-      await yes(setDoc(doc(z, 'users/zed'), me)); await yes(getDoc(doc(z, 'users/zed'))); await no(updateDoc(doc(z, 'users/zed'), {approved: true}));
+      if (final) {
+        for (const x of [{name: 'x'.repeat(200)}, {photo: 'x'.repeat(5000)}, {bio: 'spam'}, {extra: 1}]) await no(setDoc(doc(z, 'users/zed'), {...me, designation: 'x', ...x}));
+        await updateDoc(doc(boss, 'config/siteSettings'), {signupOff: true}); await no(setDoc(doc(z, 'users/zed'), {...me, designation: 'x'})); await updateDoc(doc(boss, 'config/siteSettings'), {signupOff: false});
+        for (const p of ['config/siteSettings', 'tasks/own', 'users/ali', 'meetings/x', 'messages/m', 'memberNotes/w', 'board/notice', 'gearFree/all']) await no(getDoc(doc(nw, p)));
+        await yes(getDoc(doc(nw, 'config/public')));
+      }
+      await yes(setDoc(doc(z, 'users/zed'), {...me, designation: 'x'})); await yes(getDoc(doc(z, 'users/zed'))); await no(updateDoc(doc(z, 'users/zed'), {approved: true}));
       await no(setDoc(doc(nw, 'tasks/n'), {...own, uid: 'new'})); if (final) await no(getDocs(collection(nw, 'users')));
     });
     await t.test('member', async () => {
@@ -47,6 +55,13 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       await yes(getDocs(query(collection(ali, 'trash'), where('by', '==', 'ali')))); await no(getDocs(collection(ali, 'trash')));
       const r = writeBatch(ali); r.set(doc(ali, 'tasks/a2'), own); r.delete(doc(ali, 'trash/a2')); await yes(r.commit());
       for (const q of [query(collection(ali, 'tasks'), where('month', '>=', '2026-10')), query(collection(ali, 'tasks'), where('isPipeline', '==', true)), query(collection(ali, 'tasks'), where('uid', '==', 'ali'))]) await yes(getDocs(q));
+    });
+    if (final) await t.test('the public copy of the settings can only repeat the settings', async () => {
+      const con = as('con'), P = 'config/public';
+      await no(setDoc(doc(ali, P), {title: 'x'})); await no(setDoc(doc(con, P), {title: 'other'})); await no(setDoc(doc(con, P), {title: 'x', grants: {gear: ['bel']}})); await no(setDoc(doc(con, P), {title: 'x', notice: 'new'})); await yes(setDoc(doc(con, P), {title: 'x'}));
+      for (const u of [ali, dir, boss]) { await no(getDoc(doc(u, 'messages/m'))); await no(getDocs(query(collection(u, 'messages'), where('recipientUid', '==', 'bel')))); }
+      const {OPEN} = require('../new/core.js'), line = fs.readFileSync(path.join(__dirname, '..', file), 'utf8').match(/openKeys\(\) \{ return \[(.*?)\]/)[1];
+      require('node:assert').deepEqual(line.replace(/'/g, '').split(', '), OPEN);
     });
     await t.test('production is arranged only by those who may', async () => {
       const con = as('con');

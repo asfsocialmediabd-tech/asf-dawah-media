@@ -53,6 +53,10 @@ const Core = (() => {
 
   const HOME = ['month', 'plan', 'people', 'works', 'channels'], JOBS = ['Video Editor', 'Graphic Designer', 'Social Media Executive', 'Cameraman', 'Script Writer', 'Others'];
   const CHECKS = ['Title', 'Thumbnail', 'Description', 'Tags'], LINKS = [{name: 'As-Sunnah Foundation', url: 'https://assunnahfoundation.org'}, {name: 'Shaikh Ahmadullah', url: 'https://ahmadullah.info'}];
+  // The only settings a visitor's browser ever receives. Roles, duties, plans and targets stay with the team.
+  // The same names stand in firestore.final.rules (openKeys).
+  const OPEN = 'title subtitle notice logo siteLogo siteLogoLight look texts dict heroBadge heroHeading heroDesc heroLine1 heroLine2 heroScene addressBn addressEn channelLinks footLinks menuLinks menuHide creditLabel creditName creditRole creditPhoto creditLinkedin portfolioCategories catsNew quietCats platforms jobs sheetColumns sheetExtra sheetOrder sheetHide sheetNames homeShow homeOrder songs nasheed nasheedLink nasheedOff tvOff tvA tvB googleLogin signupOff'.split(' ');
+  const openSettings = raw => Object.fromEntries(OPEN.filter(k => raw[k] !== undefined).map(k => [k, raw[k]]));
   const settings = (raw = {}) => { own = new Map(Object.entries(raw.dict || {}).map(([k, v]) => [same(k), v])); return {
     planTargetCount: 50, ...raw,
     platforms: raw.platforms?.length ? raw.platforms.map(platform) : PLATFORMS,
@@ -247,6 +251,26 @@ const Core = (() => {
     }
     return [...m.values()].filter(x => !cat || x.cat === cat).sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.title.localeCompare(b.title));
   }
+  // What came out of one long video. A work says so itself in `from` (the id of the long one, chosen by hand and never
+  // asked for); a clip or card that names an episode of Lost Sunnah belongs to it without being told.
+  const LONG = ['লেকচার', 'বড় ভিডিও', 'লং ভিডিও ও লেকচার এডিটিং', 'জুমার প্রশ্নোত্তর', 'সেমিনার', 'হালাকা', LOST].map(same), CUT = ['শর্টস', 'বড় ভিডিও থেকে ক্লিপস বের করা', 'বড় আলোচনা থেকে ক্লিপস বের করা', 'গ্রাফিক ডিজাইন', 'হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড', 'পুরাতন ভিডিও থেকে ইস্যুভিত্তিক কন্টেন্ট'].map(same);
+  const isLong = c => LONG.includes(same(cleanCat(c))), isCut = c => CUT.includes(same(cleanCat(c))), isClip = c => isCut(c) && !same(c).includes('গ্রাফিক') && !same(c).includes(same('ফটোকার্ড'));
+  // [{id, ids, title, cat, date, uids, pipe, skip, parts: [works], clips}], newest first. The same title written by two people is one video.
+  function made(rows) {
+    const all = new Map(), byTitle = new Map(), byId = new Map(), byEp = new Map(), out = [];
+    for (const r of rows) { const x = all.get(r.id); if (x) { if (!x.uids.includes(r.uid)) x.uids.push(r.uid); continue; } all.set(r.id, {id: r.id, title: r.title, cat: r.base || r.cat, qty: r.qty, date: r.date || '', uids: [r.uid], pipe: !!r.stage, from: r.t?.from || r.from || '', skip: !!r.t?.noClips}); }
+    for (const w of all.values()) if (isLong(w.cat) && w.qty === 1 && w.title && !CLIP.test(same(w.title))) {
+      const n = norm(w.title), ep = isLost(w.cat) ? episode(w.title) : 0; let s = byTitle.get(n) || (ep && byEp.get(ep));
+      if (s) { s.ids.push(w.id); s.skip ||= w.skip; w.uids.forEach(u => s.uids.includes(u) || s.uids.push(u)); if (w.date < s.date) s.date = w.date; if (w.pipe && !s.pipe) Object.assign(s, {id: w.id, title: w.title, pipe: true}); }
+      else out.push(s = {...w, uids: [...w.uids], ids: [w.id], parts: [], clips: 0});
+      byTitle.set(n, s); byId.set(w.id, s); if (ep) byEp.set(ep, s);
+    }
+    for (const w of all.values()) { const s = byId.get(w.from) || (!w.from && isCut(w.cat) && ofLost(w.title) && byEp.get(episode(w.title))); if (s && !s.ids.includes(w.id)) { s.parts.push(w); if (isClip(w.cat)) s.clips += w.qty; } }
+    out.forEach(s => s.parts.sort((a, b) => a.date.localeCompare(b.date)));
+    return out.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
+  }
+  // the long videos a title may have come from: the most alike first, then the newest
+  const alike = (title, list) => { const w = words(title), k = s => { const v = words(s.title); return w.filter(x => v.includes(x)).length; }; return list.map(s => [k(s), s]).sort((a, b) => b[0] - a[0] || b[1].date.localeCompare(a[1].date)).map(x => x[1]); };
   // a link everybody may open, and not a private folder or document
   const open1 = u => { const l = link(u), h = l && l.match(/^https?:\/\/([^/:?#]+)/i)?.[1].toLowerCase(); return h && /(^|\.)(youtube\.com|youtu\.be|facebook\.com|fb\.watch|instagram\.com|linkedin\.com|x\.com|twitter\.com)$/.test(h) ? l : ''; };
   // "জুমার বয়ান কাট x3" or "ফটোকার্ড ৫টি", one per line.
@@ -266,7 +290,8 @@ const Core = (() => {
     const w = words(title), n = {}; let best, score = 0;
     if (ofLost(title) && CLIP.test(same(title)) && cats.includes('শর্টস')) return {cat: 'শর্টস', row: rows.find(r => r.cat === 'শর্টস')};
     rows.forEach(r => n[r.cat] = (n[r.cat] || 0) + 1);
-    if (w.length) for (const r of rows) { const v = words(r.title), hit = w.filter(x => v.includes(x)).length, k = hit / Math.max(w.length, v.length) + (r.title === title ? 1 : 0); if (hit && k > score) { score = k; best = r; } }
+    const clip = CLIP.test(same(title)); // a clip is never another lecture, however alike the names
+    if (w.length) for (const r of rows) { if (clip && isLong(r.cat)) continue; const v = words(r.title), hit = w.filter(x => v.includes(x)).length, k = hit / Math.max(w.length, v.length) + (r.title === title ? 1 : 0); if (hit && k > score) { score = k; best = r; } }
     if (best && score >= .5 && cats.includes(best.cat)) return {cat: best.cat, row: best};
     // the last word names the thing itself in Bangla ("জুমার পোস্টার" is a poster), so it is tried first
     const named = x => cats.find(c => c !== 'অন্যান্য' && (en(x).toLowerCase().includes(cleanCat(c).toLowerCase()) || matches(x, c)));
@@ -414,6 +439,6 @@ const Core = (() => {
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, open1, isQuiet, isShoot, shootOf, isLost, ofLost, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {OPEN, openSettings, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

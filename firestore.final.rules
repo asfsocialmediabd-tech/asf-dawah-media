@@ -27,6 +27,8 @@ service cloud.firestore {
       allow get: if member() || (signedIn() && request.auth.uid == uid);
       allow list: if member();
       allow create: if signedIn() && request.auth.uid == uid && request.resource.data.role == 'member' && request.resource.data.approved == false
+        && site().get('signupOff', false) != true
+        && request.resource.data.name.size() <= 100 && request.resource.data.designation.size() <= 100 && request.resource.data.get('bio', '') == '' && request.resource.data.get('photo', '').size() <= 1000
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.keys().hasOnly(['name', 'designation', 'bio', 'email', 'photo', 'role', 'approved', 'sortOrder', 'createdAt']);
       allow update: if (signedIn() && request.auth.uid == uid && changed().hasOnly(['name', 'nameBn', 'designation', 'bio', 'photo', 'aliases']))
@@ -109,19 +111,24 @@ service cloud.firestore {
     match /portfolio/{id} { allow read: if true; allow write: if can('site'); }
     match /meetings/{id} { allow read: if member(); allow write: if can('others'); }
     match /config/{id} {
-      allow read: if true;
+      // Visitors get the nasheeds and the "public" copy of the settings; the settings themselves are for the team.
+      allow get: if id != 'siteSettings' || member();
+      allow list: if member();
       // roles, approvers and sign-in belong to the super admin; the rest follows the permissions
       function guarded() { return ['approvers', 'needFinal', 'googleLogin', 'signupOff', 'jobs', 'roles', 'nasheed', 'nasheedLink', 'nasheedOff', 'songs', 'grants', 'keeper', 'offDays']; }
       function listKeys() { return ['portfolioCategories', 'platforms', 'sheetColumns', 'sheetExtra', 'sheetOrder', 'sheetHide', 'sheetNames', 'pubChecks', 'dict', 'catsNew', 'quietCats']; }
-      allow create, delete: if superAdmin();
-      allow update: if superAdmin() || (id == 'siteSettings' && !changed().hasAny(guarded()) && (
+      function openKeys() { return ['title', 'subtitle', 'notice', 'logo', 'siteLogo', 'siteLogoLight', 'look', 'texts', 'dict', 'heroBadge', 'heroHeading', 'heroDesc', 'heroLine1', 'heroLine2', 'heroScene', 'addressBn', 'addressEn', 'channelLinks', 'footLinks', 'menuLinks', 'menuHide', 'creditLabel', 'creditName', 'creditRole', 'creditPhoto', 'creditLinkedin', 'portfolioCategories', 'catsNew', 'quietCats', 'platforms', 'jobs', 'sheetColumns', 'sheetExtra', 'sheetOrder', 'sheetHide', 'sheetNames', 'homeShow', 'homeOrder', 'songs', 'nasheed', 'nasheedLink', 'nasheedOff', 'tvOff', 'tvA', 'tvB', 'googleLogin', 'signupOff']; }
+      // The public copy can only hold what stands in the settings, word for word.
+      function trueCopy() { let d = request.resource.data.diff(site()); return request.resource.data.keys().hasOnly(openKeys()) && d.addedKeys().size() == 0 && d.changedKeys().size() == 0; }
+      allow create: if superAdmin() || (id == 'public' && staff() && trueCopy());
+      allow delete: if superAdmin();
+      allow update: if superAdmin() || (id == 'public' && staff() && trueCopy()) || (id == 'siteSettings' && !changed().hasAny(guarded()) && (
         (can('lists') && changed().hasOnly(listKeys())) || (can('site') && (!changed().hasAny(listKeys()) || can('lists')))
         || (changed().hasOnly(['days']) && has('plan'))));
     }
     match /messages/{id} {
-      allow read: if member() && (resource.data.recipientUid in ['ALL', request.auth.uid] || resource.data.senderUid == request.auth.uid);
-      allow create: if member() && request.resource.data.senderUid == request.auth.uid;
-      allow update, delete: if false;
+      // the chat of the old site: kept, but closed to everybody, because the new site has none
+      allow read, write: if false;
     }
 
     // ---- new, used by the new site only
