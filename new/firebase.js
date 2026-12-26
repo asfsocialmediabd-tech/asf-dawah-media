@@ -98,7 +98,7 @@ const SHAPE = 3; // goes up when the public copy changes, so that older months a
 const hush = r => [r.cat, r.base].some(c => Core.isQuiet(c, S.settings.quietCats));
 const openLink = r => { if (!r.done || hush(r)) return {}; const l = r.stage ? Core.link(r.t.publishLink) : Core.open1(r.t.link); return l ? {link: l} : {}; };
 const sheetRow = t => ({id: t.id, title: Core.cleanTitle(t.title), category: t.category || '', productionType: t.productionType || '', platform: t.platform || '', date: t.date || '', month: t.month || '', readyDate: t.readyDate || '', publishDate: t.publishDate || '', shootingDate: t.shootingDate || '', status: t.status || '',
-  sheetRoles: Object.fromEntries(Core.stages(t, S.users).map(s => [s.col, [...s.uids.map(u => S.user(u)?.name), ...s.out].filter(Boolean).join(', ')])), quantity: Core.qty(t), createdAt: t.createdAt || '', publishLink: Core.link(t.publishLink) || ''});
+  sheetRoles: Object.fromEntries(Core.stages(t, S.users).map(s => [s.col, [...s.uids.map(u => S.user(u)?.name), ...s.out].filter(Boolean).join(', ')])), quantity: Core.qty(t), createdAt: t.createdAt || '', publishLink: Core.link(t.publishLink) || '', ...(at => at ? {at} : {})(Core.nowAt(t, S.users))});
 async function share() {
   if (!S.isStaff || busy) return; busy = true;
   try {

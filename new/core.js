@@ -199,7 +199,7 @@ const Core = (() => {
   function credits(tasks, users, cats) {
     const rows = [], sheet = new Map(), made = new Map();
     for (const t of tasks) if (t.isPipeline) {
-      const p = phase(t), state = {published: 'done', ready: 'ready'}[p] || (status(t) === 'running' ? 'run' : 'wait'), title = cleanTitle(t.title), base = kindOf(t, cats), date = p === 'published' ? t.publishDate || t.readyDate || t.date || '' : p === 'ready' ? t.readyDate || t.date || '' : t.date || '';
+      const p = phase(t), state = p === 'published' ? 'done' : openState(t), title = cleanTitle(t.title), base = kindOf(t, cats), date = p === 'published' ? t.publishDate || t.readyDate || t.date || '' : p === 'ready' ? t.readyDate || t.date || '' : t.date || '';
       const team = stages(t, users); if (isLost(base) && episode(title)) made.set(episode(title), team.flatMap(s => s.uids));
       for (const s of team) for (const uid of s.uids) {
         const c = category(roleCat(t, s.col), cats);
@@ -250,6 +250,23 @@ const Core = (() => {
       m.set(r.id, {id: r.id, title: r.title, cat: r.base || r.cat, qty: r.qty, date: r.date, uids: [r.uid], pipe: !!r.stage, link: r.t?.isPipeline ? link(r.t.publishLink) || r.link || '' : open1(r.t?.link) || r.link || ''});
     }
     return [...m.values()].filter(x => !cat || x.cat === cat).sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.title.localeCompare(b.title));
+  }
+  // Where an unfinished production stands, in the words used on every page: ready, running, or waiting (pending or not started).
+  const openState = t => phase(t) === 'ready' ? 'ready' : status(t) === 'running' ? 'run' : 'wait';
+  // The stage a running production is at now: the first one not marked done.
+  const nowAt = (t, users) => status(t) === 'running' && stages(t, users).find(s => !s.done)?.col || '';
+  // Everything the team has not finished yet, each work once however many people are on it, newest first. A production with
+  // nobody on it has no row of its own, so it comes from the sheet. The copy visitors read
+  // does not say which stages are done; it brings `at` with it instead (`copy`).
+  function openWorks(rows, prods, cats, users, copy) {
+    const m = new Map(), sheet = new Map(prods.filter(t => phase(t) !== 'published').map(t => [t.id, t]));
+    const add = (id, x) => { const t = sheet.get(id), at = t ? copy ? t.at || '' : nowAt(t, users) : ''; m.set(id, {id, uids: [], pipe: !!t, soon: !!t && status(t) === 'upcoming', at, on: [], out: t ? [...new Set(stages(t, users).flatMap(s => s.out))] : [], ...x}); return m.get(id); };
+    for (const r of rows) if (!r.done) {
+      const x = m.get(r.id) || add(r.id, {title: r.title, cat: r.base || r.cat, qty: r.qty, date: r.date, state: r.state, ...(r.stage ? {pipe: true} : {})});
+      if (!x.uids.includes(r.uid)) x.uids.push(r.uid); if (x.at && r.col === x.at && !x.on.includes(r.uid)) x.on.push(r.uid);
+    }
+    for (const t of sheet.values()) if (!m.has(t.id)) add(t.id, {title: cleanTitle(t.title), cat: kindOf(t, cats), qty: qty(t), date: phase(t) === 'ready' ? t.readyDate || t.date || '' : t.date || '', state: openState(t)});
+    return [...m.values()].sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.title.localeCompare(b.title));
   }
   // What came out of one long video. A work says so itself in `from` (the id of the long one, chosen by hand and never
   // asked for); a clip or card that names an episode of Lost Sunnah belongs to it without being told.
@@ -439,6 +456,6 @@ const Core = (() => {
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {OPEN, openSettings, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {OPEN, openSettings, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

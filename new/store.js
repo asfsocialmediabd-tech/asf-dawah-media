@@ -6,7 +6,7 @@ const Store = (() => {
   };
   let queued = false; const subs = [];
   S.on = f => subs.push(f);
-  S.changed = () => { S.cache = S.sheet = S.slugMap = S.madeOf = null; if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f()); }); } };
+  S.changed = () => { S.cache = S.sheet = S.slugMap = S.madeOf = S.openOf = null; if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f()); }); } };
   // Visitors see a small public copy; signed-in people see the work itself. The sample has everything in memory.
   const whole = () => S.isIn || CONFIG.demo;
   Object.defineProperties(S, {
@@ -23,6 +23,8 @@ const Store = (() => {
   });
   S.made = () => S.madeOf ||= Core.made(S.rows); // long videos with what was cut from them
   // A permission comes from the role, or is given to one person by name (the monthly plan, the equipment).
+  // all that the team has not finished yet; visitors find it in the copy of this month
+  S.open = () => S.openOf ||= whole() ? Core.openWorks(S.rows, S.prods, S.settings.portfolioCategories, S.folk) : (now => Core.openWorks(S.rows.filter(r => r.month === now), S.pub[now]?.sheet?.map(t => ({...t, isPipeline: true})) || [], S.settings.portfolioCategories, S.folk, true))(today().slice(0, 7));
   S.slugs = () => S.slugMap ||= Core.slugs(S.people);
   S.can = p => S.isSuper || (S.isIn && (!!S.settings.roles[S.me?.role]?.can.includes(p) || !!S.settings.grants[p]?.includes(S.me.id)));
   S.user = id => S.users.find(u => u.id === id) || S.profiles.find(u => u.id === id);

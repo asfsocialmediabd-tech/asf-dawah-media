@@ -136,3 +136,14 @@ test('clips and cards stand under the long video they came from, only when someb
   const L = 'হারিয়ে যাওয়া সুন্নাহ', ep = made([proj({id: 'e14', title: L + ' - 14', productionType: L, publishDate: '2026-12-11', status: 'Completed'}), w(L + ' ১৪ থেকে রিলস', 'শর্টস', {quantity: 4}), w(L + ' ১৫ থেকে রিলস', 'শর্টস')]);
   assert.deepEqual(ep.map(s => [s.id, s.clips]), [['e14', 4]]);
 });
+test('the open work of the team: each work once, the same for the team and for visitors', () => {
+  const l = [proj({id: 'r', status: 'Ready', readyDate: '2026-12-02'}), proj({id: 'n', stageDone: {}}), proj({id: 'e', title: 'কেউ নেই', sheetRoles: {}}), proj({id: 'f', date: '2999-01-01'}), proj({id: 'd', publishDate: '2026-12-05', status: 'Completed'}),
+    {id: 'o', uid: 'a', title: 'মিটিং', category: 'মিটিং', status: 'Pending', date: '2026-12-01', month: '2026-12', quantity: 1}, {id: 'x', uid: 'b', title: 'শেষ', category: 'শর্টস', status: 'Completed', date: '2026-12-01', month: '2026-12', quantity: 1}];
+  const pipe = l.filter(t => t.isPipeline), rows = C.credits(l, users, cats), team = C.openWorks(rows, pipe, cats, users), by = Object.fromEntries(team.map(w => [w.id, w]));
+  assert.deepEqual(Object.fromEntries(team.map(w => [w.id, w.state])), {r: 'ready', n: 'run', e: 'run', f: 'wait', o: 'wait'});
+  assert.deepEqual([by.r.uids, by.e.uids, by.f.soon, by.n.pipe, by.o.pipe, by.r.at], [['a', 'b'], [], true, true, false, '']);
+  assert.deepEqual([by.n.at, by.n.out], [C.nowAt(pipe[1], users), ['OutSourcing']]);
+  // what visitors read: the sheet without its ticks, with the stage of now written beside it
+  const copy = pipe.map(({stageDone, ...t}) => ({...t, ...(at => at ? {at} : {})(C.nowAt(t, users))})), seen = C.openWorks(rows.map(({t, ...r}) => r), copy, cats, users, true);
+  assert.deepEqual(seen, team);
+});

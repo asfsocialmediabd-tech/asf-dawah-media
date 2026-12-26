@@ -1021,5 +1021,9 @@ const BN = {
   "In the sheet, double-click the box {0}, press Ctrl + A, then paste (Ctrl + V).": "শিটে {0} ঘরে দুবার ক্লিক করুন, Ctrl + A চাপুন, তারপর পেস্ট করুন (Ctrl + V)।",
   "Copied. In the sheet double-click {0}, press Ctrl + A and paste.": "কপি হয়েছে। শিটে {0} ঘরে দুবার ক্লিক করে Ctrl + A চেপে পেস্ট করুন।",
   "The main Lost Sunnah episode is counted from the Production sheet. A clip cut from it goes to Shorts.": "হারিয়ে যাওয়া সুন্নাহর মূল পর্ব প্রোডাকশন শিট থেকে গোনা হয়। তা থেকে কাটা ক্লিপ যাবে শর্টসে।",
-  "Copied, but still empty: {0}": "কপি হয়েছে, তবে এখনও খালি আছে: {0}"
+  "Copied, but still empty: {0}": "কপি হয়েছে, তবে এখনও খালি আছে: {0}",
+  "Open work": "বাকি কাজ",
+  "All the work of the team that is not finished yet. A work done by several people is counted once here.": "পুরো টিমের যেসব কাজ এখনও শেষ হয়নি। কয়েকজন মিলে করা কাজ এখানে একবারই গোনা।",
+  "Now at": "এখন আছে",
+  "Not started yet": "এখনও শুরু হয়নি"
 };
