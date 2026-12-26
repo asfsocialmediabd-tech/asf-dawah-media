@@ -335,27 +335,15 @@ const Core = (() => {
   // ---- the monthly report of the foundation: the rows of its sheet in their order, and which kinds of ours go in each.
   const KPIS = [['হারিয়ে যাওয়া সুন্নাহ', 'হারিয়ে যাওয়া সুন্নাহ'], ['নাটিকা', 'নাটিকা', 'Short Film', 'Drama'], ['নাটিকা স্ক্রিপ্ট', 'নাটিকা স্ক্রিপ্ট', 'স্ক্রিপ্ট রাইটিং ও গবেষণা'], ['ডকুমেন্টারি', 'ডকুমেন্টারি', 'Documentary', 'L. Documentary Editing'], ['OVC', 'প্রমো / ওভিসি', 'OVC', 'টিভিসি'], ['সেমিনার / হালাকা', 'সেমিনার', 'হালাকা'], ['গ্রাফিক / পোস্টার', 'গ্রাফিক ডিজাইন'], ['প্রেস রিলিজ', 'প্রেস রিলিজ'], ['অডিটোরিয়াম ও হালাকা শ্যুটিং', SHOOT[0]], ['স্টুডিও ও অন্যান্য শ্যুটিং', SHOOT[1]],
     ['ইস্যুভিত্তিক পুরাতন কন্টেন্ট', 'পুরাতন ভিডিও থেকে ইস্যুভিত্তিক কন্টেন্ট', 'পুরাতন কন্টেন্ট থেকে ইস্যু কন্টেন্ট বের করা', 'Content from old videos', 'কন্টেন্ট বের করা'], ['কপিরাইট', 'কপিরাইট ইস্যু সমাধান', 'কপিরাইট ও রাইটস ম্যানেজার সমাধান'], ['জুমার প্রশ্নোত্তর', 'জুমার প্রশ্নোত্তর'], ['শায়খের আউটডোর শুট', SHOOT[2]], ['শায়খের আউটডোর লেকচার', SHOOT[3]], ['শর্টস / রিলস', 'শর্টস', 'Shorts', 'বড় ভিডিও থেকে ক্লিপস বের করা', 'বড় আলোচনা থেকে ক্লিপস বের করা'], ['Standard Video', 'বড় ভিডিও', 'Ai Video', 'লেকচার', 'Lecture', 'লং ভিডিও ও লেকচার এডিটিং', 'G. Large Video Editing'], ['হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড', 'হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড'], ['মিটিং', 'মিটিং'], ['শরয়ী সম্পাদনা', 'শরয়ী সম্পাদনা'], ['ইমাম প্রশিক্ষণ', 'ইমাম প্রশিক্ষণ'], ['হামিং', 'হামিং', 'Ai Song'],
-    ['রিচ / ভিউ (মিলিয়ন)'], ['Followers + Subscribes'], ['মোট কন্টেন্ট']].map(([name, ...cats]) => ({name, cats, unit: /^Stan/.test(name) ? 'দিন' : /^(রিচ|Foll)/.test(name) ? 'সংখ্যা' : 'টি'}));
+    ['রিচ / ভিউ (মিলিয়ন)'], ['Followers + Subscribes'], ['মোট কন্টেন্ট']].map(([name, ...cats]) => ({name, cats}));
   const kpiRow = new Map(KPIS.flatMap((k, i) => k.cats.map(c => [same(c).toLowerCase(), i])));
   const kpiOf = (cat, title) => kpiRow.get(same(isShoot(cat) ? shootOf(title) : cat).toLowerCase()) ?? -1;
-  // What one member's month is made of, in five words.
-  const PARTS = {video: [0, 1, 3, 4, 10, 12, 15, 16], design: [6, 17], shoot: [5, 8, 9, 13, 14], write: [2, 7, 19]};
-  const partOf = (cat, title) => /টাইটেল|ক্যাপশন/.test(cat) ? 'write' : Object.keys(PARTS).find(k => PARTS[k].includes(kpiOf(cat, title))) || 'other';
-  // {rows: [number for each of the 25 rows, '' where the team types it], rest: {kind: number} without a row, people: {uid: {total, video, ...}}}
+  // {rows: [number for each of the 25 rows, '' where the team types it], from: {row: {kind: number}}, rest: {kind: number} without a row}
   function report(rows, ym) {
-    const out = {rows: KPIS.map(k => k.cats.length ? 0 : ''), rest: {}, people: {}, total: stats(rows, ym).total};
-    for (const w of works(rows, ym)) { const i = kpiOf(w.cat, w.title); if (i < 0) out.rest[w.cat] = (out.rest[w.cat] || 0) + w.qty; else out.rows[i] += w.qty; }
-    out.rows[KPIS.length - 1] = out.total;
-    for (const r of rows) if (r.done && r.month === ym) { const p = out.people[r.uid] ||= {total: 0, video: 0, design: 0, shoot: 0, write: 0, other: 0}; p.total += r.qty; p[partOf(r.cat, r.title)] += r.qty; }
+    const out = {rows: KPIS.map(k => k.cats.length ? 0 : ''), from: {}, rest: {}}, add = (o, w) => { o[w.cat] = (o[w.cat] || 0) + w.qty; };
+    for (const w of works(rows, ym)) { const i = kpiOf(w.cat, w.title); if (i < 0) { add(out.rest, w); continue; } out.rows[i] += w.qty; add(out.from[i] ||= {}, w); }
+    out.rows[KPIS.length - 1] = stats(rows, ym).total;
     return out;
-  }
-  // how far a number is towards its target, in the colours of the sheet
-  const reach = (n, goal) => { const a = parseFloat(en(n).replace(/,/g, '')), b = parseFloat(en(goal).replace(/,/g, '')); if (!(b > 0) || Number.isNaN(a)) return null; const pct = Math.round(a / b * 100); return {pct, c: pct >= 90 ? 'ok' : pct >= 60 ? 'mid' : 'low'}; };
-  // Cells of the sheet as text to paste: 'B43:E49' of {B43: '…'}. A line break or a tab inside a cell would move the rest, so they become spaces.
-  function block(cells, range) {
-    const [, a, r1, b, r2] = range.match(/^([A-Z])(\d+):([A-Z])(\d+)$/), out = [];
-    for (let r = +r1; r <= +r2; r++) { const l = []; for (let c = a.charCodeAt(0); c <= b.charCodeAt(0); c++) l.push(String(cells[String.fromCharCode(c) + r] ?? '').replace(/\s+/g, ' ').trim()); out.push(l.join('\t')); }
-    return out.join('\n');
   }
 
   // ---- days to get ready for. The Islamic ones follow the calendar of Bangladesh, usually one day after Umm al-Qura, and may move with the moon.
@@ -401,6 +389,6 @@ const Core = (() => {
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, open1, isQuiet, isShoot, shootOf, pickCats, pickOf, KPIS, kpiOf, partOf, report, reach, block, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, open1, isQuiet, isShoot, shootOf, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

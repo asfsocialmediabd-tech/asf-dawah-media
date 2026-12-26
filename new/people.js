@@ -101,8 +101,8 @@ V.approvals = () => { const l = newestFirst(waiting()); return H`${back('work', 
 V.work = () => {
   const me = S.me.id, now = today(), ym = now.slice(0, 7), list = hand(me).sort((a, b) => (a.due && a.due < now ? 0 : 1) - (b.due && b.due < now ? 0 : 1)), ap = newestFirst(waiting()), mine = S.rows.filter(r => r.uid === me && r.done), day = mine.filter(r => r.date === now), o = openOf(me), total = S.month(ym).members[me]?.total || 0, prev = S.month(Core.addMonths(ym, -1)).members[me]?.total || 0, backs = sentBack(me), up = comingUp(me), fresh = notesOf(me).filter(n => !n.read);
   const box = (h, body, x = '', c = '') => `<section class="panel ${c}"><div class="row sp"><h2>${h}</h2>${x}</div>${body}</section>`;
-  return H`<div class="hi1"><p>${Core.weekday(now)}, ${Core.day(now)}</p><h1>${esc(txt('work.hi'))}, ${esc(first(me))}</h1></div><div class="mywork"><div class="stack g20">${entry()}${twins()}
-${repAsk()}${box(T('Today'), `<ul>${day.map(todayRow).join('') || H`<li class="m pad">Today’s work is not added yet.</li>`}</ul>`, `<span class="tag">${T('{0} added', N(Core.sum(day), 'work'))}</span>`)}
+  return H`<div class="hi1"><p>${Core.weekday(now)}, ${Core.day(now)}</p><h1>${esc(txt('work.hi'))}, ${esc(first(me))}</h1></div><div class="mywork"><div class="stack g20">${entry()}${repCard()}${twins()}
+${box(T('Today'), `<ul>${day.map(todayRow).join('') || H`<li class="m pad">Today’s work is not added yet.</li>`}</ul>`, `<span class="tag">${T('{0} added', N(Core.sum(day), 'work'))}</span>`)}
 ${list.length ? box(T('In your hands'), `<ul>${list.map(handRow).join('')}</ul>`, `<small>${nf(list.length)}</small>`) : ''}
 ${ap.length ? box(T('Needs your approval'), `<ul>${ap.slice(0, 3).map(apRow).join('')}</ul>${ap.length > 3 ? `<a class="b" href="#approvals">${T('See all ({0})', nf(ap.length))}</a>` : ''}`, '', 'need') : ''}
 ${backs.length ? box(T('Sent back for correction'), `<ul>${backs.map(t => H`<li class="hrow"><div><b>${esc(ttlOf(t))}</b><small>${esc(backOf(t).reason)}</small></div><a class="b" href="#project-${t.id}">Open</a></li>`).join('')}</ul>`) : ''}</div>

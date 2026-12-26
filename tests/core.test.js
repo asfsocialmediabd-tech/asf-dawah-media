@@ -112,10 +112,7 @@ test('the report has every row of the sheet and counts a work once', () => {
   const own = (id, uid, category, quantity = 1, title = 'কাজ ' + id) => ({id, uid, title, status: 'Completed', date: '2026-12-04', month: '2026-12', category, quantity});
   const r = C.report(C.credits([own('x', 'a', 'শর্টস', 3), own('y', 'b', 'শুটিং', 1, 'অডিটোরিয়াম শুটিং'), own('z', 'b', 'টাইটেল ও ক্যাপশন', 2)], users, cats), '2026-12');
   assert.equal(r.rows.length, 25); assert.deepEqual([r.rows[15], r.rows[8], r.rows[22], r.rows[23], r.rows[24]], [3, 1, '', '', 6]); assert.equal(Object.values(r.rest).reduce((a, b) => a + b), 2);
-  assert.equal(r.rows.slice(0, 24).reduce((a, b) => a + (+b || 0), 0) + 2, r.total); assert.deepEqual([r.people.b.total, r.people.b.shoot, r.people.b.write], [3, 1, 2]);
-});
-test('copied cells keep their places in the sheet, and the colours follow its limits', () => {
-  assert.equal(C.block({B43: 'এক\nদুই', E44: 5}, 'B43:E44'), 'এক দুই\t\t\t\n\t\t\t5'); assert.deepEqual([90, 89, 60, 59].map(n => C.reach(n, 100).c), ['ok', 'mid', 'mid', 'low']); assert.equal(C.reach('', 5), null);
+  assert.equal(r.rows.slice(0, 24).reduce((a, b) => a + (+b || 0), 0) + 2, r.rows[24]); assert.deepEqual(r.from[15], {'শর্টস': 3});
 });
 test('the director keeps duties added later until the role is saved again', () => {
   const can = d => C.settings({roles: {director: d}}).roles.director.can; assert.ok(['plan', 'notes', 'report'].every(p => can({can: ['prod']}).includes(p))); assert.deepEqual(can({can: ['prod'], v: 2}), ['prod']);
