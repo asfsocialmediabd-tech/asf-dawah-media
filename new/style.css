@@ -520,3 +520,5 @@ footer .wrap{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px;padding
 .psw{padding-block:6px}.psw .sw,.ord+.sub .sw:last-child{border:0}.sub{margin-inline-start:56px;padding-inline-start:14px;border-inline-start:3px solid var(--line);color:var(--mut)}
 @media(max-width:1180px){.m3{grid-template-columns:repeat(2,minmax(0,1fr))}.m3>:last-child{grid-column:1/-1}.m3 .year{height:170px}}
 @media(max-width:680px){.m3{grid-template-columns:minmax(0,1fr)}.msum span{margin-inline-start:10px}}
+.two2{opacity:0;animation:tvf 18s infinite}.two2:first-child{opacity:1}@keyframes tvf{0%{opacity:0}5%,50%{opacity:1}55%,100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.two2{animation:none}}

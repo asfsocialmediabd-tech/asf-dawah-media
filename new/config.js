@@ -2,6 +2,8 @@
 // what people may read or change is decided by firestore.rules.
 const CONFIG = {
   demo: false,
+  // the newest videos of the two channels, kept by .github/youtube.mjs; it can be read from any address of the site
+  videos: 'https://raw.githubusercontent.com/asfsocialmediabd-tech/asf-dawah-media/youtube-data/channels.json',
   firebase: {
     apiKey: 'AIzaSyBT9cdbTFwa_ZvpUkpz7InFyMqCC4qhc0c',
     authDomain: 'asf-dawah-media.firebaseapp.com',

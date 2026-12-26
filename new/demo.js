@@ -69,6 +69,7 @@
   const set = (x, up) => { for (const [k, v] of Object.entries(up)) { const p = k.split('.'), last = p.pop(), o = p.reduce((y, q) => y[q] ||= {}, x); if (v === DEL) delete o[last]; else o[last] = v; } };
   const ok = v => { S.changed(); return Promise.resolve(v); };
   const MAPS = {plans: 'plans', teamPlans: 'teamPlans', sheetReports: 'reports'};
+  S.tv = {channels: ['sheikhahmadullahofficial', 'As-SunnahFoundationbd'].map((handle, i) => ({handle, videos: ['talk', 'mosque', 'book', 'care', 'hills', 'lantern'].slice(i * 3, i * 3 + 3).map(scene => ({id: scene, scene}))}))};
   S.io = {
     DEL, create: (c, data, own) => { const x = {...data, id: own || id('n')}; if (MAPS[c]) { S[MAPS[c]][own] = x; return ok(own); } if (c === 'board') { S.board = x; return ok(own); } if (!at(c)) return ok(x.id); at(c).unshift(x); return ok(x.id); },
     createMany: (c, l) => { const ids = l.map(x => { const y = {...x, id: id('n')}; at(c).push(y); return y.id; }); return ok(ids); },

@@ -286,5 +286,8 @@ addEventListener('pointermove', e => { const h = $('.hero') || $('.gart'); if (!
 const slim = () => document.documentElement.classList.toggle('sc', scrollY > 24); addEventListener('scroll', slim, {passive: true}); slim();
 let shown; S.on(() => { const k = S.auth; render(shown !== k); shown = k; });
 if (route().p === 'add') U.d = fresh(Core.isDate(route().id) ? route().id : today());
+// The videos for the monitor on the home page. What came last time is shown at once, and stays when nothing comes.
+try { S.tv ||= JSON.parse(keep('dm-tv')); } catch {}
 render(1); shown = S.auth;
+if (CONFIG.videos) addEventListener('load', () => fetch(CONFIG.videos).then(r => r.ok ? r.json() : null).then(d => { const s = JSON.stringify(d); if (!d?.channels?.some(c => c.videos?.length) || s === keep('dm-tv')) return; S.tv = d; keep('dm-tv', s); if (route().p === 'home') render(); }).catch(() => {}));
 if (!CONFIG.demo) import('./firebase.js').catch(e => { console.error(e); S.auth = 'out'; S.changed(); toast(T('No connection. Check the internet and open the page again.')); });
