@@ -1,0 +1,27 @@
+# Keeps the list of the newest YouTube videos for the home page, in the branch youtube-data.
+name: YouTube videos
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+  push:
+    paths: ['.github/youtube.mjs', '.github/workflows/youtube.yml']
+permissions:
+  contents: write
+concurrency: youtube
+jobs:
+  videos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the channels and keep the list
+        run: |
+          set -e
+          if git fetch -q --depth 1 origin youtube-data; then git worktree add -q /tmp/data FETCH_HEAD; else git worktree add -q --orphan -b youtube-data /tmp/data; fi
+          node .github/youtube.mjs /tmp/data/channels.json
+          cd /tmp/data
+          git add channels.json
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Newest videos'
+          git push -q origin HEAD:refs/heads/youtube-data
