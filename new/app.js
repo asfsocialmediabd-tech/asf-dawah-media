@@ -82,8 +82,8 @@ const val = id => (document.getElementById(id)?.value || '').trim();
 const link1 = u => !u || Core.link(u) || (toast(T('The link must begin with https://')), false);
 
 // Each action gets (value, click). Returning 1 means the page need not be drawn again.
-// a picture that cannot be loaded leaves the drawing behind it
-document.addEventListener('error', e => { if (e.target.matches?.('.pic img')) e.target.remove(); }, true);
+// a picture that cannot be loaded gives way to its smaller one, or to the drawing behind it
+document.addEventListener('error', e => { const t = e.target; if (!t.matches?.('.pic img, .tvf image')) return; if (t.dataset.or) { const u = t.dataset.or; delete t.dataset.or; t.setAttribute('href', u); } else t.remove(); }, true);
 let asked = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); asked = e; });
 const asApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const phoneSay = () => /iphone|ipad|ipod/i.test(navigator.userAgent) ? T('In Safari press the Share button, then “Add to Home Screen”.') : T('Open the menu of the browser (three dots), then press “Add to Home screen” or “Install app”.');
