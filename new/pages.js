@@ -35,7 +35,7 @@ const rowName = r => !S.isIn && quietC(r.cat, r.base) ? Core.show(r.cat) : r.tit
 const catTag = c => { const i = cats().indexOf(c); return c ? `<span class="cl" style="--h:${Math.round((i < 0 ? hash(c) % 36 : i) * 137.5) % 360}">${esc(Core.show(c))}</span>` : ''; };
 const catSlug = c => Core.slugify(Core.nameIn('en', c)) || encodeURIComponent(c), catURL = (c, ym) => `monthly/${ym}/${catSlug(c)}`;
 
-const TITLES = {home: 'Home', works: 'Our Work', video: 'Our Work', team: 'Team', member: 'Team', login: 'Team login', forgot: 'Forgot password?', signup: 'New account', work: 'My Work', add: 'Add work', edit: 'Correct work', mine: 'All my work', production: 'Production', project: 'Production', monthly: 'Monthly', profile: 'Profile', show: 'Add to the portfolio', admin: 'Dashboard', more: 'Menu', search: 'Search', ideas: 'Idea box', gear: 'Equipment', item: 'Equipment', lend: 'Equipment', slip: 'Equipment', notices: 'Notifications', plan: 'Plan of the month', approvals: 'Needs your approval', gsheet: 'Google Sheet', lectures: 'Lectures and their clips', memberwork: 'All work', open: 'Open work', daily: 'Today and tomorrow', category: 'Monthly'};
+const TITLES = {home: 'Home', works: 'Published Work', video: 'Published Work', team: 'Team', member: 'Team', login: 'Team login', forgot: 'Forgot password?', signup: 'New account', work: 'My Work', add: 'Add work', edit: 'Correct work', mine: 'All my work', production: 'Production', project: 'Production', monthly: 'Monthly', profile: 'Profile', show: 'Add to the portfolio', admin: 'Dashboard', more: 'Menu', search: 'Search', ideas: 'Idea box', gear: 'Equipment', item: 'Equipment', lend: 'Equipment', slip: 'Equipment', notices: 'Notifications', plan: 'Plan of the month', approvals: 'Needs your approval', gsheet: 'Google Sheet', lectures: 'Lectures and their clips', memberwork: 'All work', open: 'Open work', daily: 'Today and tomorrow', category: 'Monthly'};
 const PARENT = {add: 'work', edit: 'work', mine: 'work', approvals: 'work', gsheet: 'work', lectures: 'production', project: 'production', member: 'team', memberwork: 'team', show: 'team', item: 'gear', lend: 'gear', slip: 'gear', profile: 'more', notices: 'more', video: 'works', category: 'monthly', open: 'monthly'};
 const OPEN = ['home', 'works', 'video', 'production', 'project', 'monthly', 'team', 'member', 'memberwork', 'category', 'open', 'plan', 'login', 'forgot', 'signup'];
 const MENU = ['home', 'production', 'monthly', 'team', 'works'];
@@ -46,8 +46,10 @@ let IN = false; // whether the page being drawn stands inside, beside the menu
 // beside the page keeps them inside, until they go to the home page or press the public menu.
 let inside = true; try { inside = sessionStorage.getItem('dm-in') !== '0'; } catch {}
 const step = v => { inside = v; try { sessionStorage.setItem('dm-in', v ? '1' : '0'); } catch {} };
-const editBtn = (may = mayIn('production')) => S.isIn && !IN && may ? H`<button class="b" data-a="stepin">${ic('edit')}Open to edit</button>` : '';
-const full = () => S.can('others'), NEEDS = {production: ['prod', 'approve', 'publish'], monthly: ['export'], category: ['export'], open: ['export'], plan: ['plan'], team: [], works: []};
+const editBtn = (may = runs()) => S.isIn && !IN && may ? H`<button class="b" data-a="stepin">${ic('edit')}Open to edit</button>` : '';
+const full = () => S.can('others'), NEEDS = {monthly: ['export'], category: ['export'], open: ['export'], plan: ['plan'], team: [], works: []};
+// The production sheet is seen by the whole team as the Media Director sees it; those who only look can change nothing in it.
+const runs = () => full() || ['prod', 'approve', 'publish'].some(S.can);
 const mayIn = p => full() || !NEEDS[p] || NEEDS[p].some(S.can);
 const NAV = () => [['work', txt('nav.work'), 'work'], ['daily', T('Today and tomorrow'), 'clock'], [mURL(S.me.id), T('My month'), 'star', 'mine'], ...MENU.slice(1).map((k, i) => [k, txt('menu.' + k), ['production', 'report', 'team', 'play'][i]]), ['plan', txt('plan.h'), 'cal'], ...(S.can('gear') ? [['gear', T('Equipment'), 'gear']] : []), ['ideas', T('Idea box'), 'idea'], ...(isDesk() ? [['admin', T('Dashboard'), 'admin']] : [])].filter(x => mayIn(x[0]));
 const isDesk = () => ['lists', 'site', 'data', 'others', 'notes'].some(S.can);

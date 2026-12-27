@@ -4,7 +4,7 @@ const cutFrom = (sel, title, id, attr) => {
   return `<select ${attr} aria-label="${T('Cut from')}">${opts([['', T('Not chosen')], ...l.map(s => [s.id, `${s.title} (${Core.day(s.date)})`])], on?.id || '')}</select>`;
 };
 const fromName = id => S.made().find(s => s.ids.includes(id))?.title || '';
-const seesMade = () => full() || ['prod', 'approve', 'publish'].some(S.can);
+const seesMade = runs;
 const mayLink = t => t && (t.isPipeline ? S.can('prod') : t.uid === S.me.id || S.can('others'));
 const pieces = s => T('Clips: {0}, others: {1}', nf(s.clips), nf(Core.sum(s.parts) - s.clips));
 // The list under a video. `ed` adds the way to join a work to it that is already on the site.

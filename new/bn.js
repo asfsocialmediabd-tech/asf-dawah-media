@@ -395,7 +395,7 @@ const BN = {
   "{0} more than the month before": "আগের মাসের চেয়ে {0}টি বেশি",
   "{0} fewer than the month before": "আগের মাসের চেয়ে {0}টি কম",
   "Members’ work": "সদস্যদের কাজ",
-  "Our Work": "আমাদের কাজ",
+  "Published Work": "প্রকাশিত কাজ",
   "Nothing found.": "কিছু পাওয়া যায়নি।",
   "Only the Media Director and the super admin see these. Nothing goes to production by itself.": "এগুলো শুধু মিডিয়া ডিরেক্টর ও সুপার অ্যাডমিন দেখেন। নিজে থেকে কিছু প্রোডাকশনে যায় না।",
   "Your idea goes to the Media Director and the super admin only.": "আপনার আইডিয়া শুধু মিডিয়া ডিরেক্টর ও সুপার অ্যাডমিনের কাছে যাবে।",
@@ -536,7 +536,7 @@ const BN = {
   "Introduction": "পরিচিতি",
   "Lectures, short dramas, documentaries and designs that carry a good word to people.": "লেকচার, নাটিকা, ডকুমেন্টারি আর ডিজাইনে সুন্দর কথা পৌঁছে দিই মানুষের কাছে।",
   "First button": "প্রথম বোতাম",
-  "See our work": "আমাদের কাজ দেখুন",
+  "See published work": "প্রকাশিত কাজ দেখুন",
   "Heading of the month’s work": "মাসের কাজের শিরোনাম",
   "works finished by the team": "টি কাজ শেষ করেছে টিম",
   "Heading of the member list": "সদস্য তালিকার শিরোনাম",
@@ -586,7 +586,7 @@ const BN = {
   "Shooting plan: {0}": "শুটিং প্ল্যান: {0}",
   "Deleted: {0}": "মুছেছেন: {0}",
   "Brought back: {0}": "ফিরিয়েছেন: {0}",
-  "Added to Our Work: {0}": "আমাদের কাজে যোগ: {0}",
+  "Added to Published Work: {0}": "প্রকাশিত কাজে যোগ: {0}",
   "Changed the words of the site": "সাইটের লেখা বদলেছেন",
   "Studio green": "স্টুডিও সবুজ",
   "Night blue": "রাতের নীল",
@@ -1080,5 +1080,9 @@ const BN = {
   "Eid, government holidays and the like. They show in every member’s calendar. For one day give only the first date.": "ঈদ, সরকারি ছুটি ইত্যাদি। সব সদস্যের ক্যালেন্ডারে দেখাবে। একদিনের ছুটি হলে শুধু প্রথম দিন দিন।",
   "First day": "প্রথম দিন",
   "Last day": "শেষ দিন",
-  "The last day is before the first day": "শেষ দিন প্রথম দিনের আগে হয়ে গেছে"
+  "The last day is before the first day": "শেষ দিন প্রথম দিনের আগে হয়ে গেছে",
+  "To look at only": "শুধু দেখার জন্য",
+  "My works": "আমার",
+  "Everybody’s": "সবার",
+  "You are not on any production yet.": "আপনি এখনো কোনো প্রোডাকশনে নেই।"
 };
