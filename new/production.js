@@ -27,7 +27,7 @@ const dayS = d => !Core.isDate(d) ? '' : `<span title="${Core.day(d)} ${nf(d.sli
 const SITES = {FB: 'facebook', YT: 'youtube', LinkedIn: 'linkedin'};
 function platS(l) {
   const by = new Map(); for (const p of l) { const m = p.match(/^(.+?) \((FB|YT|LinkedIn)\)$/), n = m ? m[1] : p; by.set(n, [...(by.get(n) || []), ...(m ? [m[2]] : [])]); }
-  return [...by].map(([n, k]) => `<span class="pls" title="${esc((k.length ? k.map(x => `${n} (${x})`) : [n]).map(Core.show).join(', '))}">${k.map(x => { const b = brandOf(SITES[x]); return `<svg class="br" viewBox="0 0 24 24" role="img" aria-label="${b[1]}" style="fill:${b[2]}"><path d="${b[3]}"/></svg><i class="po">${x} </i>`; }).join('')}<span>${esc(Core.show(n))}</span></span>`).join('');
+  return [...by].map(([n, k]) => `<span class="pls" title="${esc((k.length ? k.map(x => `${n} (${x})`) : [n]).map(Core.show).join(', '))}">${k.map(x => { const b = brandOf(SITES[x]); return `<svg class="br" viewBox="0 0 24 24" role="img" aria-label="${b[1]}"><path d="${b[3]}"/></svg><i class="po">${x} </i>`; }).join('')}<span>${esc(Core.show(n))}</span></span>`).join('');
 }
 const crewS = x => `<span class="crewS">${x.uids.length ? `<span class="avs">${x.uids.map(u => av(u)).join('')}</span>` : ''}<span>${[...x.uids.map(first), ...x.out.map(Core.show)].map(esc).join(', ')}</span></span>`;
 const FIELD = {date: 'date', ready: 'readyDate', publish: 'publishDate', shoot: 'shootingDate', due: 'dueDate'};
