@@ -280,7 +280,7 @@ document.addEventListener('pointerdown', e => { if (list && !e.target.closest('#
 
 let where = location.hash;
 function arrive() {
-  const {p, id} = route(); closeList(); if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.hist = null; U.play = U.big = U.why = U.pe = U.me = ''; U.allnotes = 0; where = location.hash; }
+  const {p, id} = route(); closeList(); if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.dy = null; U.hist = null; U.play = U.big = U.why = U.pe = U.me = ''; U.allnotes = 0; where = location.hash; }
   U.d = fresh(p === 'add' && Core.isDate(id) && id <= today() ? id : today()); if (p === 'edit') U.e = {}; U.sel = []; U.more = 0; U.pick = ''; U.paste = 0;
   if (p === 'notices' && S.isIn) { keep('dm-due', dueKey()); U.fresh = new Set(S.notices.filter(n => !n.seen).map(n => n.id)); S.readNotices().catch(() => {}); }
   if (p !== 'home') Sound.quiet(); if (!['home', 'works', 'team', 'login', 'signup', 'forgot', 'video'].includes(p)) U.live = 0;

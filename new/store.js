@@ -2,7 +2,7 @@
 const Store = (() => {
   const S = {
     auth: 'wait',        // wait, out, new (signed in, no profile yet), pending (waiting for approval), in
-    me: null, account: null, users: [], tasks: [], raw: {}, works: [], shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, teamPlans: {}, reports: {}, recs: [], meetings: [], board: {}, loaded: {}, io: null
+    me: null, account: null, users: [], tasks: [], raw: {}, works: [], shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, teamPlans: {}, reports: {}, daily: [], recs: [], meetings: [], board: {}, loaded: {}, io: null
   };
   let queued = false; const subs = [];
   S.on = f => subs.push(f);
@@ -30,6 +30,8 @@ const Store = (() => {
   S.user = id => S.users.find(u => u.id === id) || S.profiles.find(u => u.id === id);
   // Older months are not read in full after signing in; the kept totals are used until they are.
   S.month = ym => { let m = whole() ? Core.stats(S.rows, ym) : S.stats[ym]; const kept = S.stats[ym]; if (whole() && kept?.total > m.total && ym < Core.addMonths(today().slice(0, 7), -2)) m = kept; return {total: 0, cats: {}, days: {}, members: {}, ...m}; };
+  // who gives work to others: those who arrange the production sheet or look after everybody's work
+  S.giver = () => S.can('prod') || S.can('others');
   // people who hold a permission through their role (used to know whom to tell)
   S.holders = p => S.users.filter(u => u.approved && u.role !== 'superadmin' && (S.settings.roles[u.role]?.can.includes(p) || S.settings.grants[p]?.includes(u.id))).map(u => u.id);
   const bosses = () => S.users.filter(u => u.role === 'superadmin').map(u => u.id);
@@ -55,6 +57,11 @@ const Store = (() => {
   const note = (k, v = [], ref = '') => { if (S.isIn) io().create('activity', {at: now(), uid: S.me.id, name: S.me.name, k, v: v.map(String), ref}).catch(() => {}); };
   // A line under the bell of each person. Never sent to oneself.
   const tell = S.tell = (to, kind, t, x = '') => { const l = [...new Set(to)].filter(u => u && u !== S.me.id && S.user(u)); if (l.length) io().createMany('notices', l.map(u => ({to: u, kind, title: title(t), ref: t.id || '', x, by: S.me.id, name: S.me.name, at: now(), seen: false}))).catch(() => {}); };
+  // A given work whose own work was finished elsewhere on the site is closed here too, so the list of open ones stays short.
+  let swept = ''; S.on(() => {
+    if (CONFIG.demo || swept === today() || !S.isIn || !S.giver() || !['daily', 'recent', 'production', 'users'].every(k => S.loaded[k])) return; swept = today();
+    for (const x of S.daily) { const end = !x.done && Core.dayEnd(x, S.rows, swept); if (end && end < swept) io().update('daily', x.id, {done: end}).catch(() => {}); }
+  });
   const COLS = {title: 'title', date: 'date', shoot: 'shootingDate', due: 'dueDate', archiving: 'archiving', rating: 'rating', status: 'status', brief: 'brief', links: 'links', qty: 'quantity'};
   const key = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
@@ -158,6 +165,9 @@ const Store = (() => {
     planDrop: (ym, k) => S.planPut(ym, {[k]: io().DEL}),
     // What was left goes to the next month; the old month remembers that it was left.
     async planMove(ym) { const next = Core.addMonths(ym, 1), left = Core.planSum(S.plan(ym)).left.filter(x => !x.moved); if (!left.length) return; await S.planAdd(next, left.map(x => ({t: x.t, n: x.n > 1 ? Math.max(1, x.n - (x.d || 0)) : 1, uid: x.uid, team: !!x.team && !x.hid}))); await S.planPut(ym, Object.fromEntries(left.map(({k, ...x}) => [k, {...x, moved: true}]))); return left.length; },
+    // ---- today and tomorrow: a work given to one person for one day
+    async dayPut({uid, title, ref = '', day, time = '', note = '', done = ''}) { const id = await io().create('daily', {uid, title, ref, day, time, note, done, by: S.me.id, at: now()}); tell([uid], 'daily', {id: '', title}, day); return id; },
+    daySet: (id, up) => io().update('daily', id, up), dayDrop: id => io().remove('daily', id),
     // ---- the monthly report: only what was written by hand is kept
     repSet: (ym, cells) => S.reports[ym] ? io().update('sheetReports', ym, Object.fromEntries(Object.entries(cells).map(([k, v]) => ['cells.' + k, v === null ? io().DEL : v]))) : io().create('sheetReports', {month: ym, cells: Object.fromEntries(Object.entries(cells).filter(x => x[1] !== null))}, ym),
     // ---- equipment and its slips

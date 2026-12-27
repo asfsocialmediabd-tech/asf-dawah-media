@@ -413,6 +413,22 @@ const Core = (() => {
     return out;
   }
 
+  // ---- today and tomorrow. A given work is {uid, title, ref, day, time, note, done}; `ref` is the work on the site it stands for.
+  const dayRow = (x, rows) => x.ref ? rows.find(r => r.id === x.ref && r.uid === x.uid) : null;
+  // the day it was finished: ticked here, or finished on the site itself
+  const dayEnd = (x, rows, on) => { const r = dayRow(x, rows); return x.done || (r && (r.done || r.state === 'ready') ? r.date || on : ''); };
+  // One person's part: `now` is what was given for today and what is left from before, `next` what is given for later,
+  // `run` the running works that are not in `now`, `open` all the running works.
+  function dayOf(list, rows, uid, on) {
+    const by = (a, b) => !!a.end - !!b.end || a.day.localeCompare(b.day) || (a.time || '99').localeCompare(b.time || '99') || (a.at || '').localeCompare(b.at || '');
+    const all = list.filter(x => x.uid === uid).map(x => { const r = dayRow(x, rows); return {...x, r, title: r?.title || x.title, end: dayEnd(x, rows, on)}; }).sort(by), now = all.filter(x => x.day <= on && (!x.end || x.end === on));
+    const open = [...new Map(rows.filter(r => r.uid === uid && r.state === 'run').map(r => [r.id, r])).values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    return {now, next: all.filter(x => x.day > on && (!x.end || x.end === on)), run: open.filter(r => !now.some(x => x.ref === r.id)), open};
+  }
+  const dayLate = (x, on, clock) => !x.end && !x.done && (x.day < on || (x.day === on && !!x.time && x.time < clock));
+  // "15:30" is "3:30 PM", or "বিকাল ৩:৩০"
+  const clock = t => { const m = /^(\d\d):(\d\d)$/.exec(t || ''); if (!m) return ''; const h = +m[1], n = h % 12 || 12, x = m[2] === '00' ? '' : ':' + m[2]; return isBn() ? `${h < 4 || h > 19 ? 'রাত' : h < 6 ? 'ভোর' : h < 12 ? 'সকাল' : h < 15 ? 'দুপুর' : h < 18 ? 'বিকাল' : 'সন্ধ্যা'} ${bn(n + x)}${x ? '' : 'টা'}` : `${n}${x} ${h < 12 ? 'AM' : 'PM'}`; };
+
   // ---- days to get ready for. The Islamic ones follow the calendar of Bangladesh, usually one day after Umm al-Qura, and may move with the moon.
   const HIJRI = {'9-1': 'First day of Ramadan', '10-1': 'Eid-ul-Fitr', '12-1': 'First ten days of Dhul Hijjah', '12-9': 'Day of Arafah', '12-10': 'Eid-ul-Adha', '1-10': 'Day of Ashura'}, SOLAR = {'12-31': '31st Night', '02-21': 'Language Day', '03-26': 'Independence Day', '12-16': 'Victory Day'};
   function special(on, list = [], span = 100) {
@@ -456,6 +472,6 @@ const Core = (() => {
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {OPEN, openSettings, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {OPEN, openSettings, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;
