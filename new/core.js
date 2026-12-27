@@ -201,11 +201,15 @@ const Core = (() => {
     for (const t of tasks) if (t.isPipeline) {
       const p = phase(t), state = p === 'published' ? 'done' : openState(t), title = cleanTitle(t.title), base = kindOf(t, cats), date = p === 'published' ? t.publishDate || t.readyDate || t.date || '' : p === 'ready' ? t.readyDate || t.date || '' : t.date || '';
       const team = stages(t, users); if (isLost(base) && episode(title)) made.set(episode(title), team.flatMap(s => s.uids));
-      for (const s of team) for (const uid of s.uids) {
+      // When this person worked on it: the own stage begins when the one before it was finished. Without dates of stages it is the whole
+      // production, from its beginning until it was ready. A running one belongs to those whose turn it is.
+      const ends = team.map(s => String(t.stageDone?.[s.k]?.at || '').slice(0, 10)), dated = ends.some(Boolean), turn = ends.findIndex(e => !e);
+      team.forEach((s, i) => { for (const uid of s.uids) {
+        const end = ends[i] || t.readyDate || t.publishDate || '', from = state === 'wait' || (dated && p === 'running' && !ends[i] && i !== turn) ? '' : ends.slice(0, i).filter(Boolean).sort().at(-1) || t.date || '', start = end && from > end ? '' : from;
         const c = category(roleCat(t, s.col), cats);
-        rows.push({id: t.id, k: s.k, uid, title, cat: isLost(c) ? base : c, base, qty: qty(t), date, month: month(t), done: p === 'published', state, stage: s.n, col: s.col, due: t.dueDate || '', t});
+        rows.push({id: t.id, k: s.k, uid, title, cat: isLost(c) ? base : c, base, qty: qty(t), date, month: month(t), done: p === 'published', state, stage: s.n, col: s.col, due: t.dueDate || '', ...(start ? {start, end} : {}), t});
         const n = norm(title); if (n) (sheet.get(uid + n) || sheet.set(uid + n, []).get(uid + n)).push(t);
-      }
+      } });
     }
     for (const t of tasks) if (!t.isPipeline) {
       // the same work written twice, on the sheet and by the person: the sheet counts
@@ -213,9 +217,24 @@ const Core = (() => {
       // An episode is one work for the team, whoever writes it: the card on the sheet, or the month's first entry when there is no card.
       const cat = kindOf(t, cats), n = isLost(cat) && isDone(t) ? episode(t.title) : 0, card = made.get(n), at = n + '|' + month(t), had = card || made.get(at); if (n && card?.includes(t.uid) && !t.notDup) continue;
       if (n && !had) made.set(at, [t.uid]);
-      const done = isDone(t); rows.push({id: t.id, uid: t.uid, title: cleanTitle(t.title), cat, ...(n && had ? {part: true} : {}), qty: qty(t), date: t.date || '', month: month(t), done, state: done ? 'done' : t.status === 'Pending' ? 'wait' : 'run', t});
+      const done = isDone(t), start = t.start || (done || t.status === 'Pending' ? '' : t.date || ''); rows.push({id: t.id, uid: t.uid, title: cleanTitle(t.title), cat, ...(n && had ? {part: true} : {}), qty: qty(t), date: t.date || '', month: month(t), done, state: done ? 'done' : t.status === 'Pending' ? 'wait' : 'run', ...(start ? {start, end: done ? t.date || '' : '', ...(done && !t.loose ? {sure: true} : {})} : {}), t});
     }
     return rows;
+  }
+  // The days on which a work was going on, as [first, last] pairs. A forgotten work must not fill a calendar for weeks: it counts for seven
+  // days from its beginning, and for seven more each time the person says it is still going on (`still`: those dates). `sure`: both ends were given by hand.
+  function spans(r, still = [], on = iso(new Date())) {
+    if (!isDate(r.start) || r.state === 'wait') return [];
+    const last = isDate(r.end) && r.end < on ? r.end : on, out = [[r.start, r.sure ? last : addDays(r.start, 6)]];
+    if (!r.sure) for (const c of [...still].sort()) { const x = out.at(-1); if (c < x[0]) continue; if (c <= addDays(x[1], 7)) x[1] = addDays(c, 6); else out.push([c, addDays(c, 6)]); }
+    return out.filter(x => x[0] <= last).map(([a, z]) => [a, z > last ? last : z]);
+  }
+  // running, but not heard of for more than seven days
+  const silent = (r, still, on) => r.state === 'run' && isDate(r.start) && !r.end && !!spans(r, still, on).length && spans(r, still, on).at(-1)[1] < on;
+  // {day: [works]} of one person in a month: what was going on without being finished that day
+  function goingOn(rows, uid, ym, still = {}, on) {
+    const out = {}; for (const r of rows) if (r.uid === uid && r.start) for (const [a, z] of spans(r, still[r.id], on)) for (let d = a < ym ? ym + '-01' : a; d <= z && d.slice(0, 7) === ym; d = addDays(d, 1)) if (!(r.done && r.date === d) && !out[d]?.some(x => x.id === r.id)) (out[d] ||= []).push(r);
+    return out;
   }
   const near = (p, d) => !isDate(d) || !isDate(p.date) || (d >= addDays(p.date, -31) && d <= addDays(p.publishDate || p.readyDate || d, 14));
   // Is this title already on the sheet with this person's name? 'same' when the names match, 'like' when they are close.
@@ -472,14 +491,15 @@ const Core = (() => {
   }
   // One person's month for the private box: finished in time, late, sent back, own days off, and working days on which nothing was added.
   // `free` tells what kind of free day a date is, as dayOff does.
-  function mine(rows, recs, uid, ym, on, free = () => null, since = '') {
+  function mine(rows, recs, uid, ym, on, free = () => null, since = '', still = {}) {
+    const busy = goingOn(rows, uid, ym, still, on);
     const seen = new Map(), days = new Set(), out = {inTime: 0, late: [], backs: recs.filter(r => r.uid === uid && r.kind === 'back' && iso(new Date(r.at)).slice(0, 7) === ym), empty: [], leave: []};
     for (const r of rows) if (r.uid === uid) { if (!r.k && isDate(r.date)) days.add(r.date); if (r.done && isDate(r.date)) days.add(r.date); if (r.k) seen.set(r.id, r.t); }
     for (const [id, t] of seen) {
       const w = recs.filter(r => r.uid === uid && r.kind === 'why' && r.ref === id).reduce((n, r) => Math.max(n, +r.days || 0), 0), p = pace(t, on, w); if (!p || (p.done ? p.end.slice(0, 7) !== ym : !p.late || on.slice(0, 7) !== ym)) continue;
       if (p.late) out.late.push({id, t, ...p, waited: w}); else out.inTime++;
     }
-    for (let d = ym + '-01'; d.slice(0, 7) === ym && d <= on; d = addDays(d, 1)) if (d >= since && !days.has(d)) { const o = free(d); if (o?.k === 'own') out.leave.push(d); else if (!o && d < on) out.empty.push(d); }
+    for (let d = ym + '-01'; d.slice(0, 7) === ym && d <= on; d = addDays(d, 1)) if (d >= since && !days.has(d)) { const o = free(d); if (o?.k === 'own') out.leave.push(d); else if (!o && d < on && !busy[d]) out.empty.push(d); }
     return out;
   }
 
@@ -496,6 +516,6 @@ const Core = (() => {
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

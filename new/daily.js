@@ -71,7 +71,7 @@ Object.assign(A, {
   dydrop: v => { const x = S.daily.find(d => d.id === v); U.dy = null; dyClear(); run(S.dayDrop(v), T('Deleted'), () => S.dayPut(x)); return 1; },
   dydone: (v, e) => {
     const x = S.daily.find(d => d.id === v), on = !x.done, t = x.ref && S.tasks.find(t => t.id === x.ref), own = on && t && !t.isPipeline && t.uid === S.me.id && !Core.isDone(t); if (on) cheer(e);
-    if (own) { const was = {status: t.status, date: t.date, month: t.month}; run(Promise.all([S.setWork(t.id, true), S.daySet(v, {done: today()})]), T('Finished and counted for today'), () => Promise.all([S.io.update('tasks', t.id, was), S.daySet(v, {done: ''})])); return 1; }
+    if (own) { const was = S.wasWork(t); run(Promise.all([S.setWork(t.id, true), S.daySet(v, {done: today()})]), T('Finished and counted for today'), () => Promise.all([S.io.update('tasks', t.id, was), S.daySet(v, {done: ''})])); return 1; }
     run(S.daySet(v, {done: on ? today() : ''}), '').then(r => { if (r && on && !t && x.uid === S.me.id) toast(T('Finished. Count it among your works too?'), () => dayCount(x.title), T('Add it')); }); return 1;
   }
 });
