@@ -22,7 +22,12 @@ const ownP = (p, id) => ['member', 'memberwork'].includes(p) ? mineP(p, id) : p 
 // anybody of the team who opens Production gets the sheet, also from the public menu
 const SHEET = p => ['production', 'project'].includes(p);
 const INSIDE = (p, id) => S.isIn && !['home', 'video', 'login', 'forgot', 'signup'].includes(p) && (inside || SHEET(p) || !OPEN.includes(p)) && (full() || ownP(p, id));
+// A press that has begun must reach its button: nothing is redrawn between the finger or mouse going down and up.
+let pressAt = 0, redraw = 0;
+addEventListener('pointerdown', () => { pressAt = Date.now(); }, true);
+for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, e => { if (n === 'blur' && e.target !== window) return; pressAt = 0; if (redraw) setTimeout(() => { if (redraw) render(); }); }, true);
 function render(enter) {
+  if (!enter && pressAt && Date.now() - pressAt < 4000) { redraw = 1; return; } redraw = 0;
   if (document.activeElement?.dataset.tx) { U.late = 1; return; } // somebody is rewriting words on the page
   const {p, id} = page(), spots = !enter && !calm.matches ? where2() : null, app = $('#app'), mine = S.isIn && mineP(p, id), on = mine ? mURL(S.me.id) : PARENT[p] || p, act = document.activeElement, had = act?.id && app.contains(act) && {id: act.id, a: act.type === 'text' || act.tagName === 'TEXTAREA' || act.type === 'search' ? act.selectionStart : null};
   document.title = `${T(TITLES[p] || 'Team login')} | Dawah Media${CONFIG.demo ? ' sample' : ''}`;
@@ -46,7 +51,7 @@ function render(enter) {
 }
 // The page is drawn again after every change. The sheet stays where the eye was: the row just touched, or else the
 // first one in sight, keeps its place even when rows above it come or go. Another month, tab or order begins at the top.
-const inView = () => [route().p, U.view, U.scope || '', pYm(), U.pt || '', U.pq || '', U.pw || '', U.typed['p-q'] || '', U.sort?.k, U.sort?.down].join('|');
+const inView = () => [route().p, U.view, U.scope || '', pYm(), U.pday || '', U.pt || '', U.pq || '', U.pw || '', U.typed['p-q'] || '', U.sort?.k, U.sort?.down].join('|');
 let seenAs = '', leftAt = null;
 function holdSheet(enter) {
   const box = $('.master'), cards = $('.mcards'), rows = [...document.querySelectorAll(':is(.master,.mcards) [data-k^="r"]')], was = seenAs, y = box ? box.scrollTop : scrollY;
@@ -57,8 +62,8 @@ function holdSheet(enter) {
 }
 // back from the page of one work, the sheet is where it was left
 function backToSheet(from) { if (route().p !== 'production' || !/^#project-/.test(from) || leftAt?.as !== inView()) return false; const box = $('.master'); if (box) box.scrollTop = leftAt.y; scrollTo(0, leftAt.page); return true; }
-document.addEventListener('pointerdown', e => { const r = e.target.closest?.('[data-k^="r"]'); if (r) U.at = {id: r.dataset.k.slice(1), t: Date.now()}; }, true);
-document.addEventListener('change', e => { const c = e.target.dataset?.cell; if (c) U.at = {id: c.split('|')[0], t: Date.now()}; }, true);
+document.addEventListener('pointerdown', e => { const r = e.target.closest?.('[data-k^="r"]'); if (r) touch(r.dataset.k.slice(1)); }, true);
+document.addEventListener('change', e => { const c = e.target.dataset?.cell; if (c) touch(c.split('|')[0]); }, true);
 // Numbers count up and sections wake when they come into view, not before.
 const seen = new IntersectionObserver(l => l.forEach(({target: t, isIntersecting}) => { if (!isIntersecting) return; seen.unobserve(t); if ('see' in t.dataset) t.classList.add('seen'); if (t.dataset.n) countUp(t); }), {threshold: .15});
 // When something changes, rows and cards slide to their new places instead of jumping.
@@ -126,14 +131,20 @@ Object.assign(A, {
   ownDone: (v, e) => { cheer(e); const t = S.tasks.find(t => t.id === v), was = S.wasWork(t); run(S.setWork(v, true), T('Finished and counted for today'), () => S.io.update('tasks', v, was)); return 1; },
   delwork: v => { const t = S.tasks.find(t => t.id === v); bin('tasks', t, Core.cleanTitle(t.title), 'work'); return 1; },
   // production
-  view: v => { U.view = v; keep('dm-view', v); }, pm: v => goMonth(Core.addMonths(pYm(), +v)), carry: () => { U.carry = !U.carry; keep('dm-carry', U.carry ? 'on' : 'off'); }, ptab: v => U.pt = v, pq: v => { const here = route().p === 'production'; U.pq = here && U.pq === v ? '' : v; if (U.pq) { U.pt = ''; U.carry = true; if (U.view === 'cal') U.view = 'sheet'; } return here ? 0 : 1; }, allcols: () => U.allcols = !U.allcols, sort: v => U.sort = U.sort?.k !== v ? {k: v} : U.sort.down ? null : {k: v, down: 1},
+  view: v => { U.view = v; if (v === 'cal') U.pday = ''; keep('dm-view', v); }, pm: v => goMonth(Core.addMonths(pYm(), +v)), carry: () => { U.carry = !U.carry; keep('dm-carry', U.carry ? 'on' : 'off'); }, ptab: v => U.pt = v, pq: v => { const here = route().p === 'production'; U.pq = here && U.pq === v ? '' : v; if (U.pq) { U.pt = U.pday = ''; U.carry = true; if (U.view === 'cal') U.view = 'sheet'; } return here ? 0 : 1; }, allcols: () => U.allcols = !U.allcols, sort: v => U.sort = U.sort?.k !== v ? {k: v} : U.sort.down ? null : {k: v, down: 1},
   pop: (v, e) => { openPop(e.target.closest('[data-a]')); return 1; }, tick: (v, e) => { tick(...v.split('|'), e); return 1; }, rate: v => { const [id, n] = v.split('|'), t = S.tasks.find(t => t.id === id); run(S.setCell(id, 'rating', +t.rating === +n ? 0 : +n), ''); return 1; }, xcheck: v => { const [id, k] = v.split('|'); run(S.setCell(id, 'x:' + k, !S.tasks.find(t => t.id === id).extra?.[k]), ''); return 1; },
-  newrow: async () => { const now = today(), ym = pYm(), date = ym === 'all' || ym === now.slice(0, 7) ? now : U.pday?.startsWith(ym) ? U.pday : ym + '-01', r = await run(S.newRows([{date}]), ''); if (!r) return 1; const id = r.r[0]; if (route().p !== 'production') return go('production'), 1; U.pt = U.pq = U.pw = ''; U.sort = null; delete U.typed['p-q']; if (innerWidth <= 760) { U.od.add('m' + id); } else U.view = 'sheet'; render(); const el = document.getElementById('c-' + id); bringRow(el?.closest('[data-k]')); el?.focus({preventScroll: true}); return 1; },
-  scope: v => { U.scope = v; U.pm = U.pt = U.pq = U.pw = ''; U.more = 0; },
-  daypick: (v, e) => { dayPick(e.target.closest('[data-a]')); return 1; }, today: () => { toDay(today()); return 1; },
-  sheetmore: (v, e) => { showList(e.target.closest('[data-a]'), {title: T('More'), on: [], items: [...(U.view === 'sheet' ? [{v: 'allcols', n: T(U.allcols ? 'Hide the extra columns' : 'Show the hidden columns'), h: ic('sheet')}] : []), ...(seesMade() ? [{v: 'lec', n: T('Lectures and their clips'), h: ic('link')}] : []), ...(S.can('export') || maySheet() ? [{v: 'sheetbook', n: 'Excel', h: ic('save')}, {v: 'print', n: 'PDF', h: ic('save')}] : [])], act: k => { if (k === 'lec') return go('lectures' + (pYm() === 'all' ? '' : '-' + pYm())); if (A[k]() !== 1) render(); }}); return 1; },
+  newrow: async () => {
+    if (U.busy) return 1; const now = today(), ym = pYm(), date = U.pday || (ym === 'all' || ym === now.slice(0, 7) ? now : ym + '-01');
+    // an empty row already waiting is used again, so pressAt twice leaves no empty rows behind
+    const bare = S.prods.find(t => t.uid === S.me.id && t.date === date && !Core.cleanTitle(t.title) && !catOf(t) && !t.platform && !Core.stages(t, S.users).length); U.busy = 1; const r = bare ? {r: [bare.id]} : await run(S.newRows([{date}]), ''); U.busy = 0; if (!r) return 1;
+    const id = r.r[0]; if (route().p !== 'production') return go('production'), 1; U.pt = U.pq = U.pw = ''; U.sort = null; U.more = 1; delete U.typed['p-q']; if (innerWidth <= 760) U.od.add('m' + id); else U.view = 'sheet';
+    render(); touch(id); U.fill = {id, left: ['cat', 'platform', ...Core.sheetCols(S.settings).filter(c => c.on && c.role).slice(0, 1).map(c => c.k)]}; const el = document.getElementById('c-' + id); bringRow(el?.closest('[data-k]')); el?.focus({preventScroll: true}); return 1;
+  },
+  scope: v => { U.scope = v; U.pm = U.pday = U.pt = U.pq = U.pw = ''; U.more = 0; },
+  daypick: (v, e) => { dayPick(e.target.closest('[data-a]')); return 1; }, today: () => { toDay(today()); return 1; }, pday: v => { toDay(Core.addDays(U.pday, +v)); return 1; }, wholemonth: () => { U.pday = ''; }, dpop: (v, e) => { datePop(e.target.closest('[data-a]')); return 1; },
+  sheetmore: (v, e) => { showList(e.target.closest('[data-a]'), {title: T('More'), on: [], items: [...(U.view === 'cal' || U.pday || pYm() === 'all' ? [] : [{v: 'carry', n: T(U.carry ? 'Hide the unfinished of past months' : 'Include unfinished from past months'), h: ic('clock')}]), ...(U.view === 'sheet' ? [{v: 'allcols', n: T(U.allcols ? 'Hide the extra columns' : 'Show the hidden columns'), h: ic('sheet')}] : []), ...(maySheet() ? [{v: 'paste', n: T('Paste from Excel'), h: ic('copy')}] : []), ...(seesMade() ? [{v: 'lec', n: T('Lectures and their clips'), h: ic('link')}] : []), ...(S.can('export') || maySheet() ? [{v: 'sheetbook', n: 'Excel', h: ic('save')}, {v: 'print', n: 'PDF', h: ic('save')}] : [])], act: k => { if (k === 'lec') return go('lectures' + (pYm() === 'all' ? '' : '-' + pYm())); if (A[k]() !== 1) render(); }}); return 1; },
   rowmenu: (v, e) => { const t = S.tasks.find(t => t.id === v), nx = Core.nextTitle(Core.cleanTitle(t.title)); showList(e.target.closest('[data-a]'), {title: ttlOf(t), on: [], items: [...(route().p === 'project' ? [] : [{v: 'open', n: T('Open its page'), h: ic('next')}]), {v: 'same', n: T('Next part, same people'), s: nx, h: ic('copy')}, {v: 'next', n: T('Next part, no names'), s: nx, h: ic('plus')}, {v: 'del', n: T('Delete'), h: ic('del')}], act: async k => { if (k === 'open') return go('project-' + v); if (k === 'del') return bin('tasks', t, ttlOf(t), route().p === 'project' ? 'production' : ''); const r = await run(S.nextPart(v, k === 'same'), T('The next part is on the sheet'), id => S.bin('tasks', {id}, nx)); if (r && route().p === 'project') go('project-' + r.r); }}); return 1; },
-  paste: () => { U.paste = !U.paste; }, sheetbook: () => { book(`production-${pYm()}`, sheetBook()); return 1; },
+  paste: () => { U.paste = !U.paste; }, sheetbook: () => { book(`production-${U.pday || pYm()}`, sheetBook()); return 1; },
   adv: (v, e) => { const t = S.tasks.find(t => t.id === v), s = state(t); if (s.step === 'first' && !canApprove('final')) tick(v, 'first', e); else moveCard(v, nextPlace(t, s), e); return 1; },
   fixed: (v, e) => { const [id, k] = v.split('|'), on = !S.tasks.find(t => t.id === id).fixes[k].done; if (on) cheer(e); run(S.fixed(id, k, on), ''); return 1; }, dropfix: v => { const [id, k] = v.split('|'), f = S.tasks.find(t => t.id === id).fixes[k]; run(S.dropFix(id, k), T('Deleted'), () => S.io.update('tasks', id, {[`fixes.${k}`]: f, lastFix: k})); return 1; },
   check: v => { const [id, k] = v.split('|'); run(S.check(id, k, !S.tasks.find(t => t.id === id).checks?.[k]), ''); return 1; }, unlink: v => { const [id, i] = v.split('|'), t = S.tasks.find(t => t.id === id); run(S.setCell(id, 'links', t.links.filter((_, j) => j !== +i)), T('Deleted'), x => x()); return 1; },
@@ -175,7 +186,7 @@ const songNow = next => Sound.playSong(S.settings.songs, async x => x.link || S.
 // A name in one language, kept beside the stored name. The stored name never changes, so old work stays where it is.
 const listed = k => k === 'portfolioCategories' ? {catsNew: true} : {}; // from now on the list is exactly as it stands in the dashboard
 const dictUp = (n, up) => ({dict: {...S.raw.dict, [n]: {...S.raw.dict?.[n], ...up}}});
-const goMonth = ym => { U.pm = ym; U.more = 0; if (ym !== 'all') { S.io.loadMonth(ym); } else S.io.loadAll?.(); };
+const goMonth = ym => { U.pm = ym; U.pday = ''; U.more = 0; if (ym !== 'all') { S.io.loadMonth(ym); } else S.io.loadAll?.(); };
 const raise = (l, i) => { l = [...l]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; return l; };
 const roleSet = (k, up, text, v) => settings({roles: {...S.raw.roles, [k]: {...Core.ROLES[k], ...S.raw.roles?.[k], ...(k === 'director' ? {can: S.settings.roles[k]?.can || [], v: 2} : {}), ...up}}}, text, v);
 function bin(col, item, title, to) { run(S.bin(col, item, title), T('“{0}” moved to the trash', title), () => S.restore(S.trash.find(x => x.id === item.id) || {id: item.id, col, title, data: (({id, ...d}) => d)(item)})); if (to) go(to); }
@@ -186,9 +197,9 @@ document.addEventListener('click', e => {
   if (im) { e.preventDefault(); const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.dataset.upload = im.dataset.img; f.onchange = () => takeImage(f); f.click(); return; }
   if (w) { e.preventDefault(); if (w.isContentEditable) return; w.textContent = txt(w.dataset.tx); w.contentEditable = 'plaintext-only'; w.focus(); getSelection().selectAllChildren(w); return; }
   const b = e.target.closest('[data-a]');
-  if (!b) { const d = e.target.closest('.dc input'); if (d) { try { d.showPicker(); } catch {} } else if (e.target.closest('a[href^="#"]')) Sound.play('page'); return; }
+  if (!b) { if (e.target.closest('a[href^="#"]')) Sound.play('page'); return; }
   if (b.disabled) return; if (b.closest('.burger')) b.closest('.burger').open = false;
-  const {a, v} = b.dataset; if (!['fixed', 'ownDone', 'tick', 'sound', 'pop', 'rowmenu'].includes(a)) Sound.play('tap');
+  const {a, v} = b.dataset; if (!['fixed', 'ownDone', 'tick', 'sound', 'pop', 'dpop', 'rowmenu'].includes(a)) Sound.play('tap');
   if (A[a](v, e) !== 1) { render(); document.querySelector(`[data-a="${a}"]${v === undefined ? '' : `[data-v="${CSS.escape(v)}"]`}`)?.focus({preventScroll: true}); }
 });
 document.addEventListener('focusout', e => { const t = e.target, k = t.dataset?.tx; if (!k) return; const v = t.textContent.trim(), old = txt(k); t.contentEditable = false; delete t.dataset.tx; if (v !== old) run(S.saveText(k, v), T('Saved'), () => S.saveText(k, old)); render(); });
@@ -196,8 +207,8 @@ document.addEventListener('keydown', e => {
   const t = e.target; if (e.isComposing) return;
   if (t.dataset?.tx && ['Enter', 'Escape'].includes(e.key)) { e.preventDefault(); if (e.key === 'Escape') t.textContent = txt(t.dataset.tx); t.blur(); }
   if (t.id === 'q-t' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); t.form.requestSubmit(); }
-  if (t.matches?.('textarea.cell.grow') && e.key === 'Enter') { e.preventDefault(); t.blur(); }
-  if (e.key === 'Escape') { if (drag?.on) dragEnd(); closeList(1); }
+  if (t.matches?.('textarea.cell.grow') && e.key === 'Enter') { e.preventDefault(); t.blur(); if (U.fill && t.id === 'c-' + U.fill.id) setTimeout(fillOn, 60); }
+  if (e.key === 'Escape') { U.fill = null; if (drag?.on) dragEnd(); closeList(1); }
 });
 async function takeImage(t) {
   const k = t.dataset.upload, f = t.files[0]; if (!f) return; let up;
@@ -300,12 +311,14 @@ document.addEventListener('toggle', e => {
   const t = e.target, k = t.dataset?.d; if (!k || !t.isConnected) return; const was = U.od.has(k); t.open ? (U.od.add(k), U.oc.delete(k)) : (U.od.delete(k), U.oc.add(k)); if (was || !t.open) return;
   if (k[0] === 'w') render(); if (t.dataset.hist) { const id = t.dataset.hist; S.io.history(id).then(l => { U.hist = {[id]: l}; render(); }, () => { U.hist = {[id]: []}; render(); }); }
 }, true);
-document.addEventListener('pointerdown', e => { if (list && !e.target.closest('#pop')) closeList(); const b = $('.burger[open]'); if (b && !b.contains(e.target)) b.open = false; });
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('#pop')) { if (list) closeList(); if (!(U.fill && e.target.id === 'c-' + U.fill.id)) U.fill = null; } const b = $('.burger[open]'); if (b && !b.contains(e.target)) b.open = false; });
+document.addEventListener('wheel', e => { if (list && !e.target.closest?.('#pop')) closeList(); }, {passive: true});
 
 let where = location.hash;
 function arrive() {
   const {p, id} = route(), from = where; closeList(); if (from !== location.hash) U.from = from;
   if (p === 'production' && S.isIn && !runs() && !/^#(project-|production)/.test(from)) { U.scope = inside ? 'mine' : 'all'; U.pm = ''; } // from the own menu the own works, from the public pages everybody's
+  if (p === 'production' && !/^#(project-|production)/.test(from)) U.pday = '';
   if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.dy = null; U.hist = null; U.play = U.big = U.why = U.pe = U.me = ''; U.allnotes = 0; where = location.hash; }
   U.d = fresh(p === 'add' && Core.isDate(id) && id <= today() ? id : today()); if (p === 'edit') U.e = {}; U.sel = []; U.more = 0; U.pick = ''; U.paste = 0;
   if (p === 'notices' && S.isIn) { keep('dm-due', dueKey()); U.fresh = new Set(S.notices.filter(n => !n.seen).map(n => n.id)); S.readNotices().catch(() => {}); }
