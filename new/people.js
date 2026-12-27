@@ -18,9 +18,10 @@ V.member = x => {
   const now = today().slice(0, 7), ym = ymOf(x), m = S.month(ym).members[id] || {total: 0, cats: {}, days: {}}, own = S.isIn && (S.me.id === id || S.can('others')), url = (k, only = '') => mURL(id, 'work', k) + (only && `/${only}`), o = ym === now && showOpen() ? openOf(id) : null;
   const hero = H`<section class="mhero"><div class="wrap">${face(id, 'xl')}<div>${IN && !full() ? '' : `<a class="bk2" href="#team">${ic('back')}${esc(txt('menu.team'))}</a>`}<h1>${esc(nm(u))}</h1><p class="ro">${esc(Core.show(u.designation))}</p>${u.bio ? `<p>${esc(u.bio)}</p>` : ''}${own ? H`<div class="row noprint"><a class="b w1" href="#show-${id}">${ic('plus')}Add to the portfolio</a><a class="b o" href="#profile-${id}">${ic('edit')}Profile</a></div>` : ''}</div></div></section>`;
   const year = Array.from({length: 12}, (_, i) => Core.addMonths(now, i - 11)).map(k => [k, S.month(k).members[id]?.total || 0]), top = Math.max(1, ...year.map(y => y[1])), n = m.days || {}, mx = Math.max(1, ...Object.values(n)), lead = (Core.at(ym + '-01').getDay() + 1) % 7;
-  const days = Array.from({length: daysIn(ym)}, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, v = n[i + 1] || 0; return v ? `<a href="#${url(ym, i + 1)}" class="${v / mx > .55 ? 'hi' : ''} ${d === today() ? 't' : ''}" style="--k:${Math.round(18 + v / mx * 82)}%" aria-label="${Core.day(d)}, ${N(v, 'work')}">${nf(i + 1)}</a>` : `<b class="f">${nf(i + 1)}</b>`; }).join('');
+  const mark = IN && (S.me.id === id || S.can('notes')) ? dayMarks(id, ym) : null;
+  const days = Array.from({length: daysIn(ym)}, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, v = n[i + 1] || 0; return v ? `<a href="#${url(ym, i + 1)}" class="${v / mx > .55 ? 'hi' : ''} ${d === today() ? 't' : ''}" style="--k:${Math.round(18 + v / mx * 82)}%" aria-label="${Core.day(d)}, ${N(v, 'work')}">${nf(i + 1)}</a>` : mark ? (k => `<b class="f ${k.c} ${d === today() ? 't' : ''}" ${k.s ? `title="${k.s}"` : ''}>${nf(i + 1)}${k.t}</b>`)(mark(d)) : `<b class="f">${nf(i + 1)}</b>`; }).join('');
   const body = H`<section class="mmonth"><div class="row sp"><p class="msum"><b>${nf(m.total)}</b> ${T('Completed')}${o ? [['ready', 'Ready'], ['run', 'Running'], ['wait', 'Pending']].filter(([k]) => o[k]).map(([k, w]) => ` <span><b>${nf(o[k])}</b> ${T(w)}</span>`).join('') : ''}</p>${monthNav(k => mURL(id, k), ym)}</div>
-<div class="m3"><section class="panel"><h2>Day by day</h2><div class="days">${weekHead()}${'<i></i>'.repeat(lead)}${days}</div><small>Darker means more work. Press a day to see its works.</small></section>
+<div class="m3"><section class="panel"><h2>Day by day</h2><div class="days">${weekHead()}${'<i></i>'.repeat(lead)}${days}</div>${mark ? dayKey() : ''}<small>Darker means more work. Press a day to see its works.</small></section>
 <section class="panel"><h2>By category</h2>${m.total ? bars(m.cats, 99, c => url(ym, catSlug(c))) : H`<p class="m">No completed work this month.</p>`}</section>
 <section class="panel"><h2>Last 12 months</h2><div class="year">${year.map(([k, v]) => `<a href="#${mURL(id, k)}" ${k === ym ? 'aria-current="true"' : ''} title="${Core.monthName(k)}: ${nf(v)}"><b>${v ? nf(v) : ''}</b><i style="height:${v ? 6 + v / top * 94 : 2}%"></i><small>${Core.monthName(k).slice(0, Lang.now === 'en' ? 3 : 99).split(' ')[0]}</small></a>`).join('')}</div></section></div>
 <div class="noprint"><a class="b p lg" href="#${url(ym)}">See all work${ic('next')}</a></div></section>${IN && (S.me.id === id || S.can('notes')) ? monthBox(id, ym) : ''}${folio(id, own)}`;
@@ -65,7 +66,25 @@ async function openPiece(p) {
 const sized = (f, max, room) => new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(f); i.onload = () => { let out, k = Math.min(1, max / Math.max(i.width, i.height)); for (let q = .86; ; q -= .12) { const c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', q); if (out.length <= room || q < .4) break; k *= .88; } URL.revokeObjectURL(u); out.length <= room ? ok(out) : no({code: 'big'}); }; i.onerror = no; i.src = u; });
 
 // ---------- between the member, the super admin and the Media Director. The database refuses everybody else.
-const factsOf = (uid, ym) => Core.mine(S.rows, S.recs, uid, ym, today(), S.settings.offDays, String(S.user(uid)?.createdAt || '').slice(0, 10));
+const factsOf = (uid, ym) => Core.mine(S.rows, S.recs, uid, ym, today(), d => offOf(uid, d), String(S.user(uid)?.createdAt || '').slice(0, 10));
+// ---------- days off. Only the person, the super admin and the Media Director see them, and the days with nothing added.
+const offOf = (uid, d) => Core.dayOff(d, S.settings, S.leave[uid]), leaveReady = () => CONFIG.demo || !!S.loaded.leave;
+const offSay = o => o.n ? esc(o.n) : o.k === 'all' ? T('Weekly holiday') : o.week ? T('Own weekly day off') : T('Day off');
+// How a day without finished work looks in a small calendar: c is its class, t stands under the number, s is said aloud.
+function dayMarks(uid, ym) {
+  const empty = new Set(CONFIG.demo || ['leave', 'users', 'settings', 'recent', 'production', 'mine'].every(k => S.loaded[k]) ? factsOf(uid, ym).empty : []);
+  return d => { const o = offOf(uid, d); return o ? {c: o.k === 'own' ? 'o own' : 'o', t: o.k === 'own' ? `<small>${T('Off')}</small>` : '', s: offSay(o)} : empty.has(d) ? {c: 'e', t: '', s: T('Nothing added')} : {c: '', t: '', s: ''}; };
+}
+const dayKey = () => H`<p class="dkey"><span><i class="w"></i>Work</span><span><i class="o"></i>Off</span><span><i class="e"></i>Nothing added</span></p>`;
+// on the page of one day: say that it was a day off, or take that back
+function offBox(d) {
+  const o = offOf(S.me.id, d), b = n => leaveReady() ? `<button class="b" data-a="leave" data-v="${d}">${n}</button>` : '';
+  return !o ? b(d === today() ? T('I am off today') : T('I was off on this day')) : `<div class="row"><span class="tag">${offSay(o)}</span>${o.k === 'own' && !o.week ? b(T('Not a day off')) : ''}</div>`;
+}
+function weekOff() {
+  const on = Core.weekNow(S.leave[S.me.id]), name = d => Core.weekday(Core.addDays('2026-12-20', d)); if (!leaveReady()) return '';
+  return `<button class="b x wko" data-a="weekbox" aria-expanded="${!!U.wko}">${on.length ? T('Off every week: {0}', on.map(name).join(', ')) : T('Do you have a weekly day off?')}</button>${U.wko ? `<div class="chips sm">${[6, 0, 1, 2, 3, 4, 5].filter(d => !S.settings.offDays.includes(d)).map(d => press(String(d), on.includes(d), 'weekoff', name(d))).join('')}</div>` : ''}`;
+}
 const NOTE = {praise: ['Praise', ''], note: ['Note', 'q'], warn: ['Warning', 'r']}, notesOf = uid => S.recs.filter(r => r.uid === uid && NOTE[r.kind]);
 const paceText = p => T('given {0}, took {1}', N(p.given, 'day'), N(p.took, 'day'));
 const whyForm = (t, r) => H`<form class="stack whyf" data-f="why" data-id="${t.id}"><label>Why it is late<input id="wy-t" value="${esc(r?.text || '')}" required maxlength="500" autocomplete="off"></label><label>Days you waited for somebody else<input id="wy-d" type="number" min="0" max="60" value="${r?.days || 0}"></label><div class="row"><button class="b p">Send</button><button type="button" class="b" data-a="why" data-v="">Cancel</button></div></form>`;
@@ -77,6 +96,7 @@ function monthBox(uid, ym) {
 <dl class="four">${c(f.inTime, 'Finished on time')}${c(f.late.length, 'Late', 'w')}${c(f.backs.length, 'Sent back', 'w')}${c(f.empty.length, 'Days with no work added', 'w')}</dl>
 ${f.late.length ? H`<h3>Late work</h3><ul>${f.late.map(p => { const r = whyOf(uid, p.id); return `<li class="log"><span><a href="#project-${p.id}"><b>${esc(ttlOf(p.t))}</b></a><br><small>${paceText(p)}, ${T('{0} late', N(p.late, 'day'))}${r ? `. ${esc(r.text)}${r.days ? ` (${T('waited {0}', N(r.days, 'day'))})` : ''}` : ''}</small>${me && U.why === p.id ? whyForm(p.t, r) : ''}</span>${me && U.why !== p.id ? `<button class="b" data-a="why" data-v="${p.id}">${r ? T('Change') : T('Write the reason')}</button>` : ''}</li>`; }).join('')}</ul>` : ''}
 ${f.empty.length && f.empty.length < 16 ? `<p class="m">${T('Nothing was added on: {0}', f.empty.map(Core.day).join(', '))}</p>` : ''}
+${f.leave.length ? `<p class="m">${T('Days off: {0}', f.leave.map(Core.day).join(', '))}</p>` : ''}
 ${l.length ? H`<h3>Notes</h3><div class="ncs">${l.slice(0, U.allnotes ? 99 : 4).map(n => noteCard(n, me)).join('')}</div>${l.length > 4 && !U.allnotes ? H`<button class="b" data-a="allnotes">See all notes</button>` : ''}` : ''}
 ${lead ? H`<form class="stack" data-f="note1" data-id="${uid}"><h3>Write to this member</h3><div class="seg">${Object.entries(NOTE).map(([k, [n]]) => press(k, (U.nk || 'praise') === k, 'nk', T(n))).join('')}</div><label>What you want to say<textarea id="nt-t" rows="2" required maxlength="1000"></textarea></label><label>About which work<select id="nt-w">${opts([['', T('No particular work')], ...S.prods.filter(t => Core.stages(t, S.users).some(s => s.uids.includes(uid))).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 25).map(t => [t.id, ttlOf(t)])], '')}</select></label><div><button class="b p">Send privately</button></div></form>` : ''}</section>`;
 }
@@ -113,6 +133,7 @@ ${box(T('This month'), `<div class="cnt"><b>${nf(total)}</b><span>${T('Completed
 ${heat(mine, ym)}${up.length ? box(T('Coming up'), `<ul class="ahead">${up.map(x => `<li><time><b>${nf(+x.date.slice(8))}</b>${Core.monthName(x.date.slice(0, 7)).split(' ')[0].slice(0, Lang.now === 'en' ? 3 : 99)}</time><span>${x.h ? `<a href="#${x.h}">${esc(x.n)}</a>` : esc(x.n)}<small>${T(x.k)}${x.time ? ', ' + esc(nf(x.time)) : ''}${x.place ? ', ' + esc(x.place) : ''}</small></span></li>`).join('')}</ul>`) : ''}</div></div>`;
 };
 Object.assign(A, {
+  leave: v => { const on = !S.leave[S.me.id]?.days?.[v]; run(S.leaveDay(v, on), on ? T('Marked as a day off') : T('No longer a day off'), () => S.leaveDay(v, !on)); return 1; }, weekbox: () => { U.wko = !U.wko; }, weekoff: v => { run(S.leaveWeek(+v), T('Saved')); return 1; },
   ft: v => { U.ft = v; U.play = ''; }, sk: v => { U.sk = v; U.big = U.photo = ''; }, piece: v => { const p = S.shows.find(s => s.id === v); if (kindOf(p) !== 'video') { openPiece(p); return 1; } if (CONFIG.demo) { toast(T('On the real site the video plays here')); return 1; } if (!Core.youtube(p.link)) { open(Core.link(p.link), '_blank', 'noopener'); return 1; } U.play = v; },
   nk: v => { U.nk = v; }, allnotes: () => { U.allnotes = 1; }, why: v => { U.why = v; U.typed = {}; },
   readnote: (v, e) => { if (S.recs.find(n => n.id === v)?.kind === 'praise') cheer(e); run(S.readNote(v), T('Thank you')); return 1; }, dropnote: v => { const {id, ...x} = S.recs.find(n => n.id === v); run(S.dropNote(v), T('Deleted'), () => S.io.create('memberNotes', x, id)); return 1; },

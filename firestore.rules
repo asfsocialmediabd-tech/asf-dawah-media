@@ -114,7 +114,7 @@ service cloud.firestore {
     match /config/{id} {
       allow read: if true;
       // roles, approvers and sign-in belong to the super admin; the rest follows the permissions
-      function guarded() { return ['approvers', 'needFinal', 'googleLogin', 'signupOff', 'jobs', 'roles', 'nasheed', 'nasheedLink', 'nasheedOff', 'songs', 'grants', 'keeper', 'offDays']; }
+      function guarded() { return ['approvers', 'needFinal', 'googleLogin', 'signupOff', 'jobs', 'roles', 'nasheed', 'nasheedLink', 'nasheedOff', 'songs', 'grants', 'keeper', 'offDays', 'holidays']; }
       function listKeys() { return ['portfolioCategories', 'platforms', 'sheetColumns', 'sheetExtra', 'sheetOrder', 'sheetHide', 'sheetNames', 'pubChecks', 'dict', 'catsNew', 'quietCats']; }
       allow create, delete: if superAdmin();
       allow update: if superAdmin() || (id == 'siteSettings' && !changed().hasAny(guarded()) && (

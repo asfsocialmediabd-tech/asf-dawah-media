@@ -571,3 +571,7 @@ footer .wrap{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px;padding
 @media print{.stick,.two2{display:none!important}.pls .br{display:none!important}.pls .po{display:inline;font-style:normal}}
 @media(max-width:680px){#pop.dpk{width:auto}}@media(min-width:761px) and (max-width:1500px){.two2 .find{flex-basis:150px}.two2 .tabs2 button{padding-inline:11px}.two2{gap:4px 12px}}
 @media print{.master :is(td,th),.master td *,.master th *{font-size:9px!important}.master th button{padding:2px!important}.master :is(td,th){padding:3px 5px!important;height:auto!important}.master .crewS .avs{display:none}.pwrap>.row{display:none}.master :is(.pk,.dc){min-height:0!important;padding:0!important}}
+/* small calendars: a day off is pale, an own one says so, and an orange dot marks a working day with nothing added */
+.days .o,.dkey .o{background:light-dark(#e9eae8,#262d2a);color:light-dark(#6b716a,#98a39d)}.days .o{font-weight:400}.days .own{align-content:center;line-height:1.1}.days small{font-size:10.5px;line-height:1;color:inherit}.days .e{position:relative}.days .e::after{content:"";position:absolute;bottom:12%;width:5px;height:5px;border-radius:50%;background:var(--gold)}
+.dkey{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 6px;font-size:14px;color:var(--mut)}.dkey span{display:inline-flex;gap:6px;align-items:center}.dkey i{width:14px;height:14px;border-radius:4px}.dkey .w{background:var(--btn)}.dkey .e{width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.wko{padding-inline:0;white-space:normal;text-align:start}

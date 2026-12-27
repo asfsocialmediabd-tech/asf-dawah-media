@@ -57,6 +57,8 @@ function guarded() {
   const on = (...a) => watch(...a, more), byDate = l => l.sort((a, b) => b.at.localeCompare(a.at)), me = S.me.id;
   on('ideas', S.can('ideas') ? F.query(col('ideas'), F.orderBy('at', 'desc'), F.limit(200)) : F.query(col('ideas'), F.where('uid', '==', me)), l => S.ideas = byDate(l));
   on('recs', S.can('notes') ? F.query(col('memberNotes'), F.orderBy('at', 'desc'), F.limit(500)) : F.query(col('memberNotes'), F.where('uid', '==', me)), l => S.recs = byDate(l));
+  // days off: everybody's for those who look after the members, the own ones for the rest
+  if (S.can('notes')) on('leave', col('leave'), l => S.leave = Object.fromEntries(l.map(x => [x.id, x]))); else on('leave', ref('leave', me), d => S.leave = d ? {[me]: d} : {});
   if (S.can('gear')) { on('gear', col('gear'), l => S.gear = l.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))); on('bookings', col('bookings'), l => S.bookings = l.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))); } else { S.gear = []; S.bookings = []; }
   if (S.can('report')) on('reports', col('sheetReports'), l => S.reports = Object.fromEntries(l.map(x => [x.id, x]))); else S.reports = {};
   if (S.can('data')) { on('trash', F.query(col('trash'), F.orderBy('at', 'desc'), F.limit(100)), l => S.trash = l); on('log', F.query(col('activity'), F.orderBy('at', 'desc'), F.limit(100)), l => S.log = l); }
@@ -77,7 +79,7 @@ function tidy() {
 let mine;
 A.onAuthStateChanged(auth, user => {
   mine?.(); S.account = user && {email: user.email, name: user.displayName || '', photo: user.photoURL || '', google: user.providerData.some(p => p.providerId === 'google.com')};
-  if (!user) { S.auth = 'out'; S.me = null; S.users = []; S.tasks = []; S.daily = []; S.plans = {}; S.teamPlans = {}; S.reports = {}; S.recs = []; S.gear = []; S.bookings = []; S.meetings = []; S.board = {}; S.gearFree = null; open(); return S.changed(); }
+  if (!user) { S.auth = 'out'; S.me = null; S.users = []; S.tasks = []; S.daily = []; S.leave = {}; S.plans = {}; S.teamPlans = {}; S.reports = {}; S.recs = []; S.gear = []; S.bookings = []; S.meetings = []; S.board = {}; S.gearFree = null; open(); return S.changed(); }
   let was;
   mine = F.onSnapshot(ref('users', user.uid), d => {
     if (!d.exists() && d.metadata.fromCache) return;
@@ -153,7 +155,7 @@ S.io = {
     if (!S.isIn) { if (!S.pub[ym]) { const d = await F.getDoc(ref('publicWorks', ym)); S.pub[ym] = d.data() || {month: ym, rows: [], sheet: []}; S.changed(); } return; }
     if (parts['m' + ym] || ym >= Core.addMonths(thisMonth(), -2)) return; tasks('m' + ym)([]); const s = await F.getDocs(F.query(col('tasks'), F.where('month', '==', ym))); tasks('m' + ym)(s.docs.map(d => ({...d.data(), id: d.id}))); S.changed(); },
   loadAll: async () => { if (S.isIn || S.pubAll) return; S.pubAll = true; (await F.getDocs(F.query(col('publicWorks'), F.orderBy('month', 'desc'), F.limit(24)))).forEach(d => S.pub[d.id] = {...d.data(), id: d.id}); S.changed(); },
-  backup: async () => { const out = {}; for (const n of ['users', 'tasks', 'config', 'meetings', 'portfolio', 'memberPortfolio', 'trash', 'activity', 'plans', 'teamPlans', 'sheetReports', 'daily', 'board', 'gear', 'bookings', 'ideas', 'memberNotes', 'showFiles']) try { out[n] = (await F.getDocs(col(n))).docs.map(d => ({id: d.id, ...d.data()})); } catch (e) { if (['users', 'tasks', 'config'].includes(n)) throw e; } /* a part this person may not read is left out */ return out; },
+  backup: async () => { const out = {}; for (const n of ['users', 'tasks', 'config', 'meetings', 'portfolio', 'memberPortfolio', 'trash', 'activity', 'plans', 'teamPlans', 'sheetReports', 'daily', 'leave', 'board', 'gear', 'bookings', 'ideas', 'memberNotes', 'showFiles']) try { out[n] = (await F.getDocs(col(n))).docs.map(d => ({id: d.id, ...d.data()})); } catch (e) { if (['users', 'tasks', 'config'].includes(n)) throw e; } /* a part this person may not read is left out */ return out; },
   login: (email, pass) => A.signInWithEmailAndPassword(auth, email, pass),
   google: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),
   forgot: email => A.sendPasswordResetEmail(auth, email),

@@ -82,9 +82,17 @@ test('readable addresses are short, never shared, and always the same', () => {
 test('time taken against time given; waiting for others is not counted', () => {
   const t = {id: 'w', title: 'x', date: '2026-12-01', dueDate: '2026-12-01', status: 'Ongoing'};
   assert.deepEqual([C.pace(t, '2026-12-04').given, C.pace(t, '2026-12-04').took, C.pace(t, '2026-12-04').late], [1, 4, 3]); assert.equal(C.pace(t, '2026-12-04', 2).late, 1); assert.equal(C.pace({...t, dueDate: ''}, '2026-12-04'), null);
-  const rows = [{uid: 'a', id: 'w', k: 's', t}, {uid: 'a', id: 'o', date: '2026-12-02', done: true}], m = (recs, since) => C.mine(rows, recs, 'a', '2026-12', '2026-12-06', [5], since);
+  const rows = [{uid: 'a', id: 'w', k: 's', t}, {uid: 'a', id: 'o', date: '2026-12-02', done: true}], m = (recs, since, own) => C.mine(rows, recs, 'a', '2026-12', '2026-12-06', d => C.dayOff(d, C.settings({holidays: []}), own), since);
   assert.equal(m([]).late.length, 1); assert.equal(m([{uid: 'a', kind: 'why', ref: 'w', days: 5}]).late.length, 0);
   assert.deepEqual(m([]).empty, ['2026-12-01', '2026-12-03', '2026-12-05']); assert.deepEqual(m([], '2026-12-04').empty, ['2026-12-05']);
+  const off = m([], '', {days: {'2026-12-01': true, '2026-12-02': true, '2026-12-06': true}, weekly: [{d: 6, from: '', to: ''}]}); assert.deepEqual(off.empty, ['2026-12-03']); assert.deepEqual(off.leave, ['2026-12-01', '2026-12-05', '2026-12-06']);
+});
+test('days off: for everybody, one day of a person, and a day of every week', () => {
+  const s = C.settings({holidays: [{n: 'ঈদ', from: '2027-03-09', to: '2027-03-11'}]}), k = (d, own) => C.dayOff(d, s, own);
+  assert.deepEqual(k('2026-12-25'), {k: 'all', n: ''}); assert.equal(k('2027-03-10').n, 'ঈদ'); assert.equal(k('2027-03-08'), null); assert.equal(k('2026-12-24', {days: {'2026-12-24': true}}).k, 'own');
+  let w = C.weekSet(undefined, 6, '2026-12-27'); assert.deepEqual(C.weekNow({weekly: w}), [6]); assert.ok(k('2026-12-05', {weekly: w}).week); assert.deepEqual(C.weekSet(w, 6, '2026-12-27'), []);
+  w = C.weekSet(w, 6, '2027-01-04'); assert.ok(k('2027-01-02', {weekly: w})); assert.equal(k('2027-01-09', {weekly: w}), null); assert.deepEqual(C.weekNow({weekly: C.weekSet(w, 6, '2027-01-04')}), [6]);
+  w = C.weekSet(w, 0, '2027-01-04'); assert.equal(k('2027-01-03', {weekly: w}), null); assert.ok(k('2027-01-10', {weekly: w})); assert.deepEqual(C.weekNow({weekly: w}), [0]);
 });
 test('fixed names have an English and a Bangla form; the stored name stays', () => {
   C.settings({dict: {'নাটিকা': {en: 'Mini Drama'}}}); assert.equal(C.nameIn('en', 'নাটিকা'), 'Mini Drama'); assert.equal(C.nameIn('bn', 'নাটিকা'), 'নাটিকা'); C.settings({}); assert.equal(C.nameIn('en', 'শুটিং'), 'Shooting'); assert.equal(C.nameIn('en', 'কিছু একটা'), 'কিছু একটা');

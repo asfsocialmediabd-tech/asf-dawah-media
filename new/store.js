@@ -2,7 +2,7 @@
 const Store = (() => {
   const S = {
     auth: 'wait',        // wait, out, new (signed in, no profile yet), pending (waiting for approval), in
-    me: null, account: null, users: [], tasks: [], raw: {}, works: [], shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, teamPlans: {}, reports: {}, daily: [], recs: [], meetings: [], board: {}, loaded: {}, io: null
+    me: null, account: null, users: [], tasks: [], raw: {}, works: [], shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, teamPlans: {}, reports: {}, daily: [], leave: {}, recs: [], meetings: [], board: {}, loaded: {}, io: null
   };
   let queued = false; const subs = [];
   S.on = f => subs.push(f);
@@ -168,6 +168,10 @@ const Store = (() => {
     // ---- today and tomorrow: a work given to one person for one day
     async dayPut({uid, title, ref = '', day, time = '', note = '', done = ''}) { const id = await io().create('daily', {uid, title, ref, day, time, note, done, by: S.me.id, at: now()}); tell([uid], 'daily', {id: '', title}, day); return id; },
     daySet: (id, up) => io().update('daily', id, up), dayDrop: id => io().remove('daily', id),
+    // ---- own days off, kept in one place for each person: single days, and days of every week
+    leavePut: (up, first) => S.leave[S.me.id] ? io().update('leave', S.me.id, up) : io().create('leave', {days: {}, weekly: [], ...first}, S.me.id),
+    leaveDay: (d, on) => S.leavePut({['days.' + d]: on ? true : io().DEL}, on ? {days: {[d]: true}} : {}),
+    leaveWeek: d => { const weekly = Core.weekSet(S.leave[S.me.id]?.weekly, d, today()); return S.leavePut({weekly}, {weekly}); },
     // ---- the monthly report: only what was written by hand is kept
     repSet: (ym, cells) => S.reports[ym] ? io().update('sheetReports', ym, Object.fromEntries(Object.entries(cells).map(([k, v]) => ['cells.' + k, v === null ? io().DEL : v]))) : io().create('sheetReports', {month: ym, cells: Object.fromEntries(Object.entries(cells).filter(x => x[1] !== null))}, ym),
     // ---- equipment and its slips

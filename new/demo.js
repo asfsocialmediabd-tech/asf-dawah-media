@@ -71,7 +71,10 @@
   const LIST = {tasks: 'tasks', users: 'users', portfolio: 'works', memberPortfolio: 'shows', trash: 'trash', activity: 'log', gear: 'gear', bookings: 'bookings', ideas: 'ideas', meetings: 'meetings', daily: 'daily'}, at = c => c === 'notices' ? bell : c === 'memberNotes' ? allRecs : S[LIST[c]];
   const set = (x, up) => { for (const [k, v] of Object.entries(up)) { const p = k.split('.'), last = p.pop(), o = p.reduce((y, q) => y[q] ||= {}, x); if (v === DEL) delete o[last]; else o[last] = v; } };
   const ok = v => { S.changed(); return Promise.resolve(v); };
-  const MAPS = {plans: 'plans', teamPlans: 'teamPlans', sheetReports: 'reports'};
+  const MAPS = {plans: 'plans', teamPlans: 'teamPlans', sheetReports: 'reports', leave: 'leave'};
+  // days off: the content manager's Saturdays and one day more; a holiday for everybody
+  { const busy = new Set(S.rows.filter(r => r.uid === 'ik' && r.done).map(r => r.date)), free = [-2, -3, -4, -5, -6, -8, -9].map(d).find(x => !busy.has(x) && ![5, 6].includes(Core.at(x).getDay())); S.cache = null; S.leave = {ik: {id: 'ik', days: free ? {[free]: true} : {}, weekly: [{d: 6, from: '', to: ''}]}}; }
+  S.raw.holidays = [{n: 'বিজয় দিবস', from: today.slice(0, 4) + '-12-16', to: today.slice(0, 4) + '-12-16'}];
   S.tv = {channels: ['sheikhahmadullahofficial', 'As-SunnahFoundationbd'].map((handle, i) => ({handle, videos: ['talk', 'mosque', 'book', 'care', 'hills', 'lantern'].slice(i * 3, i * 3 + 3).map(scene => ({id: scene, scene}))}))};
   S.io = {
     DEL, create: (c, data, own) => { const x = {...data, id: own || id('n')}; if (MAPS[c]) { S[MAPS[c]][own] = x; return ok(own); } if (c === 'board') { S.board = x; return ok(own); } if (!at(c)) return ok(x.id); at(c).unshift(x); return ok(x.id); },
