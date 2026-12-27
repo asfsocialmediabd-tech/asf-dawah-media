@@ -1,23 +1,27 @@
-// Today and tomorrow: one sheet of the whole team. What runs, waits or has its date tomorrow comes by itself from the works already on the site;
-// work for a day is given with a time and a comment. When that day comes it stands under Today, and stays there, marked, until it is finished.
+// Today and tomorrow: one sheet of the whole team. A work of the site comes by itself on its own date; work for a day is given with a time
+// and a comment. What is not finished from before today is kept apart, folded, with its date; one press brings it into today.
 const clockNow = () => new Date().toTimeString().slice(0, 5), tomorrow = () => Core.addDays(today(), 1);
 const dayOf = uid => Core.dayOf(S.daily, S.rows, uid, today()), dayLate = x => Core.dayLate(x, today(), clockNow());
 const mayDay = x => S.giver() || (x.uid === S.me.id && x.by === S.me.id);
 const dayWhen = x => [x.day > tomorrow() ? Core.day(x.day) : '', Core.clock(x.time)].filter(Boolean).join(', ');
-const leftTag = x => x.end || x.day >= today() ? '' : `<span class="tag w">${x.day === Core.addDays(today(), -1) ? T('Left from yesterday') : T('Left from {0}', Core.day(x.day))}</span>`;
 const dayTick = x => x.uid === S.me.id || S.giver() ? `<button class="ck ${x.end ? 'd' : ''}" data-a="dydone" data-v="${x.id}" ${x.end && !x.done ? 'disabled' : ''} aria-pressed="${!!x.end}" aria-label="${T('“{0}” is finished', esc(x.title))}"></button>` : `<span class="ck ${x.end ? 'd' : ''}" aria-label="${x.end ? T('Done') : T('Not yet')}"></span>`;
 const dayEdit = x => mayDay(x) ? `<button class="ib" data-a="dyedit" data-v="${x.id}" aria-label="${T('Change: {0}', esc(x.title))}">${ic('edit')}</button>` : '';
 const dayTitle = x => x.r?.stage ? `<a href="#project-${x.ref}">${esc(x.title)}</a>` : esc(x.title);
 
-// A work given for today or before: its time and comment stand under it.
-const dayNow = x => U.dy?.id === x.id ? `<li>${dayForm()}</li>` : `<li class="dyi ${x.end ? 'd' : ''}" data-k="y${x.id}">${dayTick(x)}<div><b>${dayTitle(x)}</b>${x.time || x.note ? `<small>${x.time ? `<span class="${dayLate(x) ? 'lt' : ''}">${ic('clock')}${Core.clock(x.time)}</span>` : ''}${x.note ? `<span>${esc(x.note)}</span>` : ''}</small>` : ''}${leftTag(x)}${x.time && x.day === today() && dayLate(x) ? ` <span class="tag r">${T('Time is over')}</span>` : ''}</div>${dayEdit(x)}</li>`;
+// A work given for today: its time and comment stand under it.
+const dayNow = x => U.dy?.id === x.id ? `<li>${dayForm()}</li>` : `<li class="dyi ${x.end ? 'd' : ''}" data-k="y${x.id}">${dayTick(x)}<div><b>${dayTitle(x)}</b>${x.time || x.note ? `<small>${x.time ? `<span class="${dayLate(x) ? 'lt' : ''}">${ic('clock')}${Core.clock(x.time)}</span>` : ''}${x.note ? `<span>${esc(x.note)}</span>` : ''}</small>` : ''}${x.time && x.day === today() && dayLate(x) ? ` <span class="tag r">${T('Time is over')}</span>` : ''}</div>${dayEdit(x)}</li>`;
 // A work for tomorrow or later: the work, when it is needed, the comment.
 const dayNext = x => U.dy?.id === x.id ? `<li class="wide">${dayForm()}</li>` : H`<li class="dyn ${x.end ? 'd' : ''}" data-k="y${x.id}"><b>${dayTitle(x)}</b><span class="when">${dayWhen(x) ? ic('clock') + dayWhen(x) : ''}</span><span class="dys">${esc(x.note || '')}</span>${dayEdit(x)}</li>`;
-// A work that is running on the site, without being given for a day.
-const dayRun = r => { const n = Core.isDate(r.date) ? Core.daysBetween(r.date, today()) : 0; return `<li class="dyr ${r.state === 'wait' ? 'w' : ''}" data-k="z${r.uid}${r.id}"><i></i><div><b>${r.stage ? `<a href="#project-${r.id}">${esc(r.title || T('No name yet'))}</a>` : esc(r.title || T('No name yet'))}</b><small>${esc(Core.show(r.stage ? r.col || r.stage : r.cat))}${n > 7 ? `, ${T('since {0}', Core.day(r.date))}` : ''}</small>${r.state === 'wait' ? `<span class="tag q">${T('Pending')}</span>` : ''}</div></li>`; };
-// A work of the site whose own date is tomorrow: its shooting, its due date or its beginning.
+// A work of the site whose own date is today or tomorrow: its shooting, its due date or its beginning.
 const SOON = {Shooting: 'Shooting', Due: 'Last date', Starts: 'Begins'}, soonAt = r => r.why === 'Shooting' ? Core.clock(r.t.plan?.time) : '';
-const daySoon = r => `<li class="dyn" data-k="e${r.uid}${r.id}"><b>${r.stage ? `<a href="#project-${r.id}">${esc(r.title || T('No name yet'))}</a>` : esc(r.title || T('No name yet'))}</b><span class="when">${soonAt(r) ? ic('clock') + soonAt(r) : ''}</span><span class="dys">${T(SOON[r.why])}</span></li>`;
+const siteTitle = r => r.stage ? `<a href="#project-${r.id}">${esc(r.title || T('No name yet'))}</a>` : esc(r.title || T('No name yet')), siteKind = r => esc(Core.show(r.stage ? r.col || r.stage : r.cat));
+const dayRun = r => `<li class="dyr" data-k="z${r.uid}${r.id}"><i></i><div><b>${siteTitle(r)}</b><small>${siteKind(r)}${r.why === 'Starts' ? '' : `, ${T(SOON[r.why])}${soonAt(r) ? ' ' + soonAt(r) : ''}`}</small></div></li>`;
+const daySoon = r => `<li class="dyn" data-k="e${r.uid}${r.id}"><b>${siteTitle(r)}</b><span class="when">${soonAt(r) ? ic('clock') + soonAt(r) : ''}</span><span class="dys">${T(SOON[r.why])}</span></li>`;
+// What is left from before today, a given work or one of the site, with the day it is waiting since.
+const dayOld = x => { if (x.day && U.dy?.id === x.id) return `<li class="wide">${dayForm()}</li>`; const site = x.day ? x.r : x, may = x.day ? mayDay(x) : S.giver() || x.uid === S.me.id;
+  return `<li class="dyo" data-k="o${x.uid}${x.id}">${x.day ? dayTick(x) : '<i></i>'}<div><b>${x.day ? dayTitle(x) : siteTitle(x)}</b><small><span class="since">${x.from ? T('since {0}', Core.day(x.from)) : T('No date')}</span>${site ? `<span>${siteKind(site)}</span>` : ''}${x.note ? `<span>${esc(x.note)}</span>` : ''}${site?.state === 'run' ? `<span>${T('Running')}</span>` : ''}</small></div>${may ? `<button class="b x" data-a="dynow" data-v="${x.uid} ${x.id}" aria-label="${T('Do “{0}” today', esc(x.title))}">${T('Do it today')}</button>` : ''}${x.day ? dayEdit(x) : ''}</li>`; };
+const oldOpen = (uid, old) => U.dyo?.has(uid) || old.some(x => x.day && x.id === U.dy?.id);
+const dayOlds = (uid, old) => old.length ? `<div class="dyp"><button class="dypb" data-a="dyold" data-v="${uid}" aria-expanded="${oldOpen(uid, old)}">${T('Earlier pending work')} <b>${nf(old.length)}</b></button>${oldOpen(uid, old) ? `<ul>${old.map(dayOld).join('')}</ul>` : ''}</div>` : '';
 
 // Giving a work, or changing one. A running work is picked with one press; its name then follows the work itself.
 function dayForm() {
@@ -33,21 +37,21 @@ V.daily = () => {
   const give = S.giver(), row = u => {
     const o = dayOf(u.id), may = give || u.id === S.me.id, n = Core.sum(S.rows.filter(r => r.uid === u.id && r.done && r.date === today()));
     return H`<section class="dyrow ${u.id === S.me.id ? 'me' : ''}"><a class="dyw" href="#${mURL(u.id)}">${av(u.id)}<span><b>${esc(nm(u))}</b><small>${esc(Core.show(u.designation))}</small></span></a>
-<div class="dyt"><h3>Running today</h3><ul>${o.now.map(dayNow).join('')}${[...o.run, ...o.wait].map(dayRun).join('')}</ul>${o.now.length + o.run.length + o.wait.length ? '' : `<p class="m">${T('No running work')}</p>`}${n ? `<small class="dyok">${T('Finished today: {0}', nf(n))}</small>` : ''}</div>
-<div class="dym"><h3>Tomorrow</h3><ul>${o.next.map(dayNext).join('')}${o.soon.map(daySoon).join('')}</ul>${o.next.length + o.soon.length || may ? '' : `<p class="m">${T('Nothing given yet')}</p>`}${may ? dayAdd(u.id, T('Add')) : ''}</div>${may && U.dy && !U.dy.id && U.dy.uid === u.id ? dayForm() : ''}</section>`;
-  };
-  return H`<div class="head"><div><h1>Today and tomorrow</h1><p class="m">${Core.weekday(today())}, ${Core.day(today())}</p></div><button class="b noprint" data-a="dycopy">${ic('copy')}${T('Copy for WhatsApp')}</button></div>
-<div class="dysheet"><div class="dyh" aria-hidden="true"><span>Name</span><span>Running today</span><span>${T('Tomorrow, {0}', Core.day(tomorrow()))}</span><span>Needed at</span><span>Comment</span></div>${S.people.map(row).join('')}</div>`;
+<div class="dyt"><h3>Today</h3><ul>${o.now.map(dayNow).join('')}${o.run.map(dayRun).join('')}</ul>${o.now.length + o.run.length ? '' : `<p class="m">${T('Nothing for today yet')}</p>`}${n ? `<small class="dyok">${T('Finished today: {0}', nf(n))}</small>` : ''}</div>
+<div class="dym"><h3>Tomorrow</h3><ul>${o.next.map(dayNext).join('')}${o.soon.map(daySoon).join('')}</ul>${o.next.length + o.soon.length || may ? '' : `<p class="m">${T('Nothing given yet')}</p>`}${may ? dayAdd(u.id, T('Add')) : ''}</div>${may && U.dy && !U.dy.id && U.dy.uid === u.id ? dayForm() : ''}${dayOlds(u.id, o.old)}</section>`;
+  }, have = S.people.filter(u => dayOf(u.id).old.length), all = have.length > 0 && have.every(u => U.dyo?.has(u.id));
+  return H`<div class="head"><div><h1>Today and tomorrow</h1><p class="m">${Core.weekday(today())}, ${Core.day(today())}</p></div><div class="row noprint">${have.length ? `<button class="b" data-a="dyolds" aria-pressed="${all}">${T('Earlier pending work')} <b>${nf(have.reduce((n, u) => n + dayOf(u.id).old.length, 0))}</b></button>` : ''}<button class="b" data-a="dycopy">${ic('copy')}${T('Copy for WhatsApp')}</button></div></div>
+<div class="dysheet"><div class="dyh" aria-hidden="true"><span>Name</span><span>${T('Today, {0}', Core.day(today()))}</span><span>${T('Tomorrow, {0}', Core.day(tomorrow()))}</span><span>Needed at</span><span>Comment</span></div>${S.people.map(row).join('')}</div>`;
 };
 // On My Work: only one's own part.
 function dayCard() {
-  const me = S.me.id, o = dayOf(me);
-  return H`<section class="panel dycard"><div class="row sp"><h2>Today and tomorrow</h2><a class="b x" href="#daily">See the whole team</a></div>${o.now.length ? H`<h3>Today</h3><ul>${o.now.map(dayNow).join('')}</ul>` : ''}${o.next.length + o.soon.length ? H`<h3>Tomorrow</h3><ul>${o.next.map(dayNext).join('')}${o.soon.map(daySoon).join('')}</ul>` : ''}${o.now.length + o.next.length + o.soon.length ? '' : `<p class="m">${T('Nothing given yet')}</p>`}${dayAdd(me, T('Add'))}${U.dy && !U.dy.id && U.dy.uid === me ? dayForm() : ''}</section>`;
+  const me = S.me.id, o = dayOf(me), old = o.old.filter(x => x.day); // the works of the site have their own list on this page
+  return H`<section class="panel dycard"><div class="row sp"><h2>Today and tomorrow</h2><a class="b x" href="#daily">See the whole team</a></div>${o.now.length ? H`<h3>Today</h3><ul>${o.now.map(dayNow).join('')}</ul>` : ''}${o.next.length + o.soon.length ? H`<h3>Tomorrow</h3><ul>${o.next.map(dayNext).join('')}${o.soon.map(daySoon).join('')}</ul>` : ''}${o.now.length + o.next.length + o.soon.length ? '' : `<p class="m">${T('Nothing given yet')}</p>`}${dayOlds(me, old)}${dayAdd(me, T('Add'))}${U.dy && !U.dy.id && U.dy.uid === me ? dayForm() : ''}</section>`;
 }
 // The whole sheet as a message. Stars make a word bold in WhatsApp.
 function dayText() {
-  const more = x => [dayWhen(x), x.note].filter(Boolean).join(', '), line = x => `- ${x.title}${more(x) ? ` (${more(x)})` : ''}`;
-  const one = u => { const o = dayOf(u.id), a = [...o.now.filter(x => !x.end).map(line), ...o.run.map(r => `- ${r.title}`), ...o.wait.map(r => `- ${r.title} (${T('Pending')})`)], b = [...o.next.filter(x => !x.end).map(line), ...o.soon.map(r => `- ${r.title} (${[soonAt(r), T(SOON[r.why])].filter(Boolean).join(', ')})`)]; return a.length + b.length ? [`*${nm(u)}*`, ...(a.length ? [T('Today') + ':', ...a] : []), ...(b.length ? [T('Tomorrow') + ':', ...b] : [])].join('\n') : ''; };
+  const more = x => [dayWhen(x), x.note].filter(Boolean).join(', '), line = x => `- ${x.title}${more(x) ? ` (${more(x)})` : ''}`, site = r => `- ${r.title} (${[soonAt(r), T(SOON[r.why])].filter(Boolean).join(', ')})`;
+  const one = u => { const o = dayOf(u.id), a = [...o.now.filter(x => !x.end).map(line), ...o.run.map(r => r.why === 'Starts' ? `- ${r.title}` : site(r))], b = [...o.next.filter(x => !x.end).map(line), ...o.soon.map(site)]; return a.length + b.length + o.old.length ? [`*${nm(u)}*`, ...(a.length ? [T('Today') + ':', ...a] : []), ...(b.length ? [T('Tomorrow') + ':', ...b] : []), ...(o.old.length ? [`${T('Earlier pending work')}: ${nf(o.old.length)}`] : [])].join('\n') : ''; };
   return [`*${T('Today and tomorrow')}*\n${Core.weekday(today())}, ${Core.day(today())}`, ...S.people.map(one).filter(Boolean)].join('\n\n');
 }
 const dyClear = () => { for (const k of ['t', 'd', 'h', 'n']) delete U.typed['dy-' + k]; };
@@ -55,6 +59,13 @@ const dyFocus = () => { render(); const t = $('#dy-t'); t?.scrollIntoView({block
 Object.assign(A, {
   dynew: v => { dyClear(); U.dy = {uid: v}; return dyFocus(); }, dyedit: v => { dyClear(); U.dy = {uid: S.daily.find(x => x.id === v).uid, id: v}; return dyFocus(); }, dyoff: () => { dyClear(); U.dy = null; },
   dyday: v => { U.typed['dy-d'] = v; }, dypick: v => { U.typed['dy-t'] = S.rows.find(r => r.id === v).title; },
+  dyold: v => { const s = U.dyo ||= new Set(); s.delete(v) || s.add(v); },
+  dyolds: () => { const l = S.people.filter(u => dayOf(u.id).old.length).map(u => u.id); U.dyo = new Set(l.every(i => U.dyo?.has(i)) ? [] : l); },
+  // An earlier work comes into today: a given one is moved, one of the site is given for today.
+  dynow: v => {
+    const [uid, id] = v.split(' '), x = dayOf(uid).old.find(x => x.id === id); if (!x) return 1;
+    if (x.day) run(S.daySet(id, {day: today()}), T('Now under today'), () => S.daySet(id, {day: x.day})); else run(S.dayPut({uid, title: x.title || T('No name yet'), ref: id, day: today()}), T('Now under today'), i => S.dayDrop(i)); return 1;
+  },
   dycopy: () => { navigator.clipboard?.writeText(dayText()).then(() => toast(T('Copied. Paste it in the WhatsApp group.')), () => toast(why())); return 1; },
   dydrop: v => { const x = S.daily.find(d => d.id === v); U.dy = null; dyClear(); run(S.dayDrop(v), T('Deleted'), () => S.dayPut(x)); return 1; },
   dydone: (v, e) => {

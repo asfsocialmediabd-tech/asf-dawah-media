@@ -147,24 +147,27 @@ test('the open work of the team: each work once, the same for the team and for v
   const copy = pipe.map(({stageDone, ...t}) => ({...t, ...(at => at ? {at} : {})(C.nowAt(t, users))})), seen = C.openWorks(rows.map(({t, ...r}) => r), copy, cats, users, true);
   assert.deepEqual(seen, team);
 });
-test('today and tomorrow: the next day comes by itself, what is left stays, and work finished on the site is finished here', () => {
+test('today and tomorrow: the next day comes by itself, what is left stands apart with its date, and work finished on the site is finished here', () => {
   const on = '2026-12-27', w = (id, uid, x) => ({id, uid, title: id, category: 'শর্টস', status: 'Ongoing', date: '2026-12-26', month: '2026-12', quantity: 1, ...x}), g = (id, day, x) => ({id, uid: 'a', title: id, ref: '', day, time: '', note: '', done: '', ...x});
   const rows = C.credits([w('r1', 'a'), w('r2', 'a'), w('f1', 'a', {status: 'Completed', date: on}), w('f0', 'a', {status: 'Completed'}), w('o', 'b')], users, cats);
   const l = [g('left', '2026-12-25'), g('now', on, {time: '16:00'}), g('early', on, {time: '09:00', ref: 'r1'}), g('next', '2026-12-28', {ref: 'r2'}), g('far', '2026-12-30'), g('ticked', on, {done: on}), g('old', '2026-12-26', {done: '2026-12-26'}), g('site', on, {ref: 'f1'}), g('site0', '2026-12-26', {ref: 'f0'}), g('gone', on, {ref: 'deleted'}), g('other', on, {uid: 'b'})];
   const o = C.dayOf(l, rows, 'a', on), ids = k => o[k].map(x => x.id);
-  assert.deepEqual([ids('now'), ids('next'), ids('run'), ids('open').sort()], [['left', 'early', 'now', 'gone', 'ticked', 'site'], ['next', 'far'], ['r2'], ['r1', 'r2']]);
-  assert.equal(o.now[0].id, 'left'); assert.equal(o.now[1].title, 'r1'); assert.equal(o.now.find(x => x.id === 'site').end, on);
-  assert.ok(C.dayOf(l, rows, 'a', '2026-12-28').now.some(x => x.id === 'next')); assert.ok(C.dayOf(l, rows, 'a', '2026-12-28').now.some(x => x.id === 'now'));
-  assert.deepEqual(o.now.filter(x => C.dayLate(x, on, '12:00')).map(x => x.id), ['left', 'early']);
+  assert.deepEqual([ids('now'), ids('next'), ids('run'), ids('old'), ids('open').sort()], [['early', 'now', 'gone', 'ticked', 'site'], ['next', 'far'], [], ['r2', 'left'], ['r1', 'r2']]);
+  assert.deepEqual(o.old.map(x => x.from), ['2026-12-26', '2026-12-25']); assert.equal(o.now[0].title, 'r1'); assert.equal(o.now.find(x => x.id === 'site').end, on);
+  assert.ok(C.dayOf(l, rows, 'a', '2026-12-28').now.some(x => x.id === 'next')); assert.ok(C.dayOf(l, rows, 'a', '2026-12-28').old.some(x => x.id === 'now' && x.from === on));
+  assert.deepEqual(o.now.filter(x => C.dayLate(x, on, '12:00')).map(x => x.id), ['early']);
   assert.deepEqual(['00:30', '05:00', '09:15', '12:00', '15:30', '18:00', '20:00', '', 'x'].map(C.clock), ['রাত ১২:৩০', 'ভোর ৫টা', 'সকাল ৯:১৫', 'দুপুর ১২টা', 'বিকাল ৩:৩০', 'সন্ধ্যা ৬টা', 'রাত ৮টা', '', '']);
 });
-test('today and tomorrow: pending work and work with its date tomorrow come from the site by themselves, each once', () => {
+test('today and tomorrow: earlier work and work with its date today or tomorrow come from the site by themselves, each once', () => {
   const on = '2026-12-27', eve = '2026-12-28', p = (id, x) => proj({id, title: id, date: '2026-12-20', ...x}), g = (ref, day) => ({id: 'g' + ref, uid: 'a', title: ref, ref, day, time: '', note: '', done: ''});
   const l = [p('run'), p('pend', {status: 'Pending'}), p('later', {date: '2027-01-05'}), p('eve', {date: eve}), p('due', {dueDate: eve}), p('shoot', {shootingDate: eve}), p('others', {shootingDate: eve, plan: {who: ['b']}}), p('ready', {status: 'Ready', readyDate: on}), p('out', {publishDate: on, status: 'Completed'}),
     {id: 'own', uid: 'a', title: 'own', category: 'শর্টস', status: 'Pending', date: '2026-12-26', month: '2026-12', quantity: 1}];
   const rows = C.credits(l, users, cats), o = C.dayOf([], rows, 'a', on), ids = k => o[k].map(x => x.id).sort();
-  assert.deepEqual([ids('run'), ids('wait')], [['due', 'others', 'run', 'shoot'], ['own', 'pend']]);
+  assert.deepEqual([ids('run'), ids('old')], [[], ['due', 'others', 'own', 'pend', 'run', 'shoot']]);
   assert.deepEqual(o.soon.map(r => r.id + ' ' + r.why).sort(), ['due Due', 'eve Starts', 'shoot Shooting']);
   const q = C.dayOf([g('pend', eve), g('due', eve), g('run', on)], rows, 'a', on);
-  assert.deepEqual([q.wait.map(r => r.id), q.soon.some(r => r.id === 'due'), q.run.some(r => r.id === 'run')], [['own'], false, false]);
+  assert.deepEqual([q.old.some(r => r.id === 'pend'), q.soon.some(r => r.id === 'due'), q.old.some(r => r.id === 'run')], [false, false, false]);
+  const n = C.dayOf([], rows, 'a', eve); assert.deepEqual(n.run.map(r => r.id + ' ' + r.why).sort(), ['due Due', 'eve Starts', 'shoot Shooting']); assert.ok(!n.old.some(r => ['due', 'eve', 'shoot'].includes(r.id)));
+  // given for today and left: it keeps the work's own first date, and stands once
+  const late = C.dayOf([g('run', on), g('run', eve)], rows, 'a', '2026-12-29').old.filter(x => x.ref === 'run' || x.id === 'run'); assert.ok(late.length && late.every(x => x.day && x.from === '2026-12-20'));
 });
