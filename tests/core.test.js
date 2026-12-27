@@ -158,3 +158,13 @@ test('today and tomorrow: the next day comes by itself, what is left stays, and 
   assert.deepEqual(o.now.filter(x => C.dayLate(x, on, '12:00')).map(x => x.id), ['left', 'early']);
   assert.deepEqual(['00:30', '05:00', '09:15', '12:00', '15:30', '18:00', '20:00', '', 'x'].map(C.clock), ['রাত ১২:৩০', 'ভোর ৫টা', 'সকাল ৯:১৫', 'দুপুর ১২টা', 'বিকাল ৩:৩০', 'সন্ধ্যা ৬টা', 'রাত ৮টা', '', '']);
 });
+test('today and tomorrow: pending work and work with its date tomorrow come from the site by themselves, each once', () => {
+  const on = '2026-12-27', eve = '2026-12-28', p = (id, x) => proj({id, title: id, date: '2026-12-20', ...x}), g = (ref, day) => ({id: 'g' + ref, uid: 'a', title: ref, ref, day, time: '', note: '', done: ''});
+  const l = [p('run'), p('pend', {status: 'Pending'}), p('later', {date: '2027-01-05'}), p('eve', {date: eve}), p('due', {dueDate: eve}), p('shoot', {shootingDate: eve}), p('others', {shootingDate: eve, plan: {who: ['b']}}), p('ready', {status: 'Ready', readyDate: on}), p('out', {publishDate: on, status: 'Completed'}),
+    {id: 'own', uid: 'a', title: 'own', category: 'শর্টস', status: 'Pending', date: '2026-12-26', month: '2026-12', quantity: 1}];
+  const rows = C.credits(l, users, cats), o = C.dayOf([], rows, 'a', on), ids = k => o[k].map(x => x.id).sort();
+  assert.deepEqual([ids('run'), ids('wait')], [['due', 'others', 'run', 'shoot'], ['own', 'pend']]);
+  assert.deepEqual(o.soon.map(r => r.id + ' ' + r.why).sort(), ['due Due', 'eve Starts', 'shoot Shooting']);
+  const q = C.dayOf([g('pend', eve), g('due', eve), g('run', on)], rows, 'a', on);
+  assert.deepEqual([q.wait.map(r => r.id), q.soon.some(r => r.id === 'due'), q.run.some(r => r.id === 'run')], [['own'], false, false]);
+});

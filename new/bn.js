@@ -1051,5 +1051,7 @@ const BN = {
   "Finished. Count it among your works too?": "শেষ হয়েছে। আপনার কাজের হিসাবেও তুলবেন?",
   "Add it": "তুলুন",
   "Given to {0}": "{0}-কে দেওয়া হয়েছে",
-  "{0} gave you work for the day": "{0} আপনাকে দিনের কাজ দিয়েছেন"
+  "{0} gave you work for the day": "{0} আপনাকে দিনের কাজ দিয়েছেন",
+  "Last date": "শেষ তারিখ",
+  "Begins": "শুরু হবে"
 };
