@@ -574,6 +574,7 @@ footer .wrap{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px;padding
 /* small calendars: a day off is pale, an own one says so, and an orange dot marks a working day with nothing added */
 .days .o,.dkey .o{background:light-dark(#e9eae8,#262d2a);color:light-dark(#6b716a,#98a39d)}.days .o{font-weight:400}.days .own{align-content:center;line-height:1.1}.days small{font-size:10.5px;line-height:1;color:inherit}.days .e{position:relative}.days .e::after{content:"";position:absolute;bottom:12%;width:5px;height:5px;border-radius:50%;background:var(--gold)}
 .dkey{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 6px;font-size:14px;color:var(--mut)}.dkey span{display:inline-flex;gap:6px;align-items:center}.dkey i{width:14px;height:14px;border-radius:4px}.dkey .w{background:var(--btn)}.dkey .e{width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.days .g,.dkey .g{background:color-mix(in srgb,var(--btn) 14%,var(--card));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--btn) 45%,transparent)}.days .g{font-weight:400}.beg{margin-top:12px;flex-wrap:wrap}.beg input{width:auto}.hrow .still{grid-column:1/-1;flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:4px 0 0;color:var(--mut)}
 .wko{display:flex;padding-inline:0;white-space:normal;text-align:start}
 .look{font-size:14px;vertical-align:middle;font-weight:400}
 .master td.c-people{padding-right:14px}

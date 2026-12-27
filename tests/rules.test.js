@@ -72,8 +72,8 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
     });
     if (final) await t.test('days off: written by the person only, read by everybody', async () => {
       const x = {days: {'2026-12-24': true}, weekly: []}, L = 'leave/ali';
-      await yes(getDoc(doc(ali, L))); await yes(setDoc(doc(ali, L), x)); await yes(updateDoc(doc(ali, L), {'days.2026-12-23': true, weekly: [{d: 6, from: '', to: ''}]})); await yes(updateDoc(doc(ali, L), {'days.2026-12-23': deleteField()}));
-      for (const y of [{...x, more: 1}, {days: 'x', weekly: []}, {days: {}}]) await no(setDoc(doc(ali, L), y));
+      await yes(getDoc(doc(ali, L))); await yes(setDoc(doc(ali, L), x)); await yes(updateDoc(doc(ali, L), {'days.2026-12-23': true, weekly: [{d: 6, from: '', to: ''}]})); await yes(updateDoc(doc(ali, L), {'days.2026-12-23': deleteField(), 'going.t1': ['2026-12-27']}));
+      for (const y of [{...x, more: 1}, {days: 'x', weekly: []}, {days: {}}, {...x, going: 'x'}]) await no(setDoc(doc(ali, L), y));
       for (const u of [dir, boss, bel, as('pro'), nw, out]) { await yes(getDocs(collection(u, 'leave'))); await no(setDoc(doc(u, L), x)); }
       await no(setDoc(doc(nw, 'leave/new'), x)); await no(deleteDoc(doc(ali, L)));
     });

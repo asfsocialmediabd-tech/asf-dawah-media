@@ -123,7 +123,7 @@ Object.assign(A, {
   again: v => { const t = S.tasks.find(t => t.id === v), n = Core.cleanTitle(t.title); U.typed['q-t'] = Core.nextTitle(n) || n; const k = Core.kindOf(t, cats()); Object.assign(U.d, Core.isLost(k) ? {cat: '', catSet: 0} : {cat: k, catSet: 1}, {from: t.from || '', qty: Core.qty(t), plat: platList(t.platform), platSet: 1}); render(); $('#q-t').focus(); return 1; },
   dupsame: v => { U.typed['q-t'] = (U.typed['q-t'] || '').split('\n').filter(l => Core.parseLines(l)[0]?.title !== v).join('\n'); toast(T('Good. It is counted once, from the sheet.')); }, dupnew: v => { (U.d.fine ||= []).push(v); },
   twinsame: v => { const t = S.tasks.find(t => t.id === v); bin('tasks', t, Core.cleanTitle(t.title)); return 1; }, twinnew: v => { run(S.patchWork(v, {notDup: true}), T('Both are counted'), () => S.patchWork(v, {notDup: false})); return 1; },
-  ownDone: (v, e) => { cheer(e); const t = S.tasks.find(t => t.id === v), was = {status: t.status, date: t.date, month: t.month}; run(S.setWork(v, true), T('Finished and counted for today'), () => S.io.update('tasks', v, was)); return 1; },
+  ownDone: (v, e) => { cheer(e); const t = S.tasks.find(t => t.id === v), was = S.wasWork(t); run(S.setWork(v, true), T('Finished and counted for today'), () => S.io.update('tasks', v, was)); return 1; },
   delwork: v => { const t = S.tasks.find(t => t.id === v); bin('tasks', t, Core.cleanTitle(t.title), 'work'); return 1; },
   // production
   view: v => { U.view = v; keep('dm-view', v); }, pm: v => goMonth(Core.addMonths(pYm(), +v)), carry: () => { U.carry = !U.carry; keep('dm-carry', U.carry ? 'on' : 'off'); }, ptab: v => U.pt = v, pq: v => { const here = route().p === 'production'; U.pq = here && U.pq === v ? '' : v; if (U.pq) { U.pt = ''; U.carry = true; if (U.view === 'cal') U.view = 'sheet'; } return here ? 0 : 1; }, allcols: () => U.allcols = !U.allcols, sort: v => U.sort = U.sort?.k !== v ? {k: v} : U.sort.down ? null : {k: v, down: 1},
@@ -219,6 +219,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
   if (t.id === 'q-d' && Core.isDate(t.value) && t.value <= today()) { Object.assign(U.d, {date: t.value, dateSet: 1}); U.pick = ''; delete U.typed['q-d']; render(); }
+  if (t.id === 'q-b') { delete U.typed['q-b']; if (t.value && (!Core.isDate(t.value) || t.value >= (lines()[0]?.date || U.d.date))) toast(T('The beginning must be before the day it was finished')); else U.d.start = t.value; render(); }
   if (t.id === 'pl-d') render();
   if ('pm' in d) { goMonth(t.value); render(); } if ('pw' in d) { U.pw = t.value; render(); }
   if (d.cell) cell(t);
@@ -262,7 +263,7 @@ Object.assign(F, {
     if (!r) { U.typed['q-t'] = typed; U.d = was; }
     render(); if (matchMedia('(pointer:fine)').matches) $('#q-t')?.focus();
   },
-  async edit() { const id = route().id, url = val('e-l'); if (!link1(url)) return; if (await run(S.editWork(id, {title: val('e-t'), date: val('e-d'), cat: val('e-c'), status: val('e-s'), ...($('#e-f') ? {from: val('e-f')} : {}), qty: Math.max(1, +val('e-n') || 1), link: url, platform: U.e.plat.join(', ')}), T('Saved'))) go('work'); },
+  async edit() { const id = route().id, url = val('e-l'), t0 = S.tasks.find(x => x.id === id), b = val('e-b'); if (!link1(url)) return; if (b && b > val('e-d')) return toast(T('The beginning must be before the day it was finished')); if (await run(S.editWork(id, {title: val('e-t'), date: val('e-d'), cat: val('e-c'), status: val('e-s'), ...(b === (t0?.start || '') ? {} : {start: b === val('e-d') ? '' : b}), ...($('#e-f') ? {from: val('e-f')} : {}), qty: Math.max(1, +val('e-n') || 1), link: url, platform: U.e.plat.join(', ')}), T('Saved'))) go('work'); },
   async paste() { const l = readPaste(val('p-x')); if (!l.length) return toast(T('Paste the rows first')); delete U.typed['p-x']; U.paste = 0; const r = await run(S.newRows(l), T('{0} added to the sheet', N(l.length, 'row')), async ids => { for (const id of ids) await S.bin('tasks', S.tasks.find(t => t.id === id), ''); }); if (r) cheer(); render(); },
   reject() { const why = val('r-t'); if (!why) { toast(T('Please write why')); return $('#r-t').focus(); } const t = S.tasks.find(t => t.id === route().id); delete U.typed['r-t']; run(S.tick(t.id, state(t).step, false, why), T('Sent back with the reason'), x => x()); },
   async publish() { const url = val('u-l'), id = route().id, d = val('u-d'); if (!link1(url)) return; if (url) await S.patchProject(id, {publishLink: url}); delete U.typed['u-l']; publish(id, d); },

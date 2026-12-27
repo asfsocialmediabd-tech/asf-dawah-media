@@ -69,10 +69,15 @@ const Store = (() => {
     // ---- own work
     addWork: list => io().createMany('tasks', list.map(w => ({
       uid: S.me.id, memberName: S.me.name, memberRole: S.me.designation || '', date: w.date, month: w.date.slice(0, 7), category: w.cat, productionType: w.cat,
-      title: w.title, platform: w.platform || '', status: w.status || 'Completed', isPipeline: false, quantity: w.qty, rating: 0, createdAt: now(), ...(w.link ? {link: w.link} : {}), ...(w.from ? {from: w.from} : {}), ...(w.notDup ? {notDup: true} : {})
+      title: w.title, platform: w.platform || '', status: w.status || 'Completed', isPipeline: false, quantity: w.qty, rating: 0, createdAt: now(), ...(w.link ? {link: w.link} : {}), ...(w.from ? {from: w.from} : {}), ...(w.start ? {start: w.start} : {}), ...(w.notDup ? {notDup: true} : {})
     }))),
-    editWork: (id, w) => io().update('tasks', id, {title: w.title, date: w.date, month: w.date.slice(0, 7), category: w.cat, productionType: w.cat, platform: w.platform, status: w.status, quantity: w.qty, link: w.link || '', ...(w.from === undefined ? {} : {from: w.from})}),
-    setWork: (id, done) => io().update('tasks', id, done ? {status: 'Completed', date: today(), month: today().slice(0, 7)} : {status: 'Ongoing'}),
+    editWork: (id, w) => io().update('tasks', id, {title: w.title, date: w.date, month: w.date.slice(0, 7), category: w.cat, productionType: w.cat, platform: w.platform, status: w.status, quantity: w.qty, link: w.link || '', ...(w.from === undefined ? {} : {from: w.from}), ...(w.start === undefined ? {} : {start: w.start, loose: false})}),
+    // Finishing a work keeps the day it began. `loose`: it was silent for a time, so not every day in between counts as worked.
+    setWork(id, done) { const t = find(id), from = t?.start || t?.date || '', r = {state: 'run', start: from}; return io().update('tasks', id, done ? {status: 'Completed', date: today(), month: today().slice(0, 7), ...(from && from < today() ? {start: from, loose: Core.silent(r, S.still(id), today()) || Core.spans(r, S.still(id), today()).length > 1} : {})} : {status: 'Ongoing'}); },
+    // what brings a finished own work back to how it was
+    wasWork: t => ({status: t.status, date: t.date, month: t.month, start: t.start || '', loose: !!t.loose}),
+    still: (id, uid = S.me.id) => S.leave[uid]?.going?.[id] || [],
+    stillOn: id => { const l = [...new Set([...S.still(id), today()])]; return S.leavePut({['going.' + id]: l}, {going: {[id]: l}}); },
     patchWork: (id, up) => io().update('tasks', id, up),
     // ---- production. A new row is empty except for its starting date.
     async newRows(list) {

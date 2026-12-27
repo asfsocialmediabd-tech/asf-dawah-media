@@ -1084,5 +1084,17 @@ const BN = {
   "To look at only": "শুধু দেখার জন্য",
   "My works": "আমার",
   "Everybody’s": "সবার",
-  "You are not on any production yet.": "আপনি এখনো কোনো প্রোডাকশনে নেই।"
+  "You are not on any production yet.": "আপনি এখনো কোনো প্রোডাকশনে নেই।",
+  "Work finished": "কাজ শেষ",
+  "Work going on": "কাজ চলছিল",
+  "Work was going on": "কাজ চলছিল",
+  "Going on this day": "এই দিনে চলছিল",
+  "Is it still going on?": "কাজটা কি এখনো চলছে?",
+  "Yes, still going on": "হ্যাঁ, চলছে",
+  "Good. It stays in your calendar for seven more days.": "ঠিক আছে, ক্যালেন্ডারে আরও সাত দিন চলমান দেখাবে।",
+  "Took several days? It began on": "কয়েকদিন লেগেছে? শুরু হয়েছিল",
+  "This is the day it began. The day you mark it finished becomes its last day.": "এটা শুরুর দিন। যেদিন শেষ হয়েছে দেবেন, সেদিনই হবে শেষ দিন।",
+  "Began on": "শুরু",
+  "Began on, if it took several days": "শুরু, যদি কয়েকদিন লাগে",
+  "The beginning must be before the day it was finished": "শুরুর দিন শেষ হওয়ার দিনের আগে হতে হবে"
 };

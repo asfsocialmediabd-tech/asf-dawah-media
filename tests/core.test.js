@@ -179,3 +179,15 @@ test('today and tomorrow: earlier work and work with its date today or tomorrow 
   // given for today and left: it keeps the work's own first date, and stands once
   const late = C.dayOf([g('run', on), g('run', eve)], rows, 'a', '2026-12-29').old.filter(x => x.ref === 'run' || x.id === 'run'); assert.ok(late.length && late.every(x => x.day && x.from === '2026-12-20'));
 });
+
+test('a work of several days shows on the days between, and is still counted once', () => {
+  const on = '2026-12-27', own = o => ({id: 'o', uid: 'a', title: 'x', category: 'লেকচার', status: 'Completed', date: '2026-12-20', month: '2026-12', ...o}), rows = l => C.credits(l, [{id: 'a', name: 'A'}, {id: 'b', name: 'B'}], ['লেকচার', 'অন্যান্য']), days = (l, uid = 'a', still) => Object.keys(C.goingOn(rows(l), uid, '2026-12', still, on)).map(d => +d.slice(8));
+  assert.deepEqual(days([own()]), []); assert.deepEqual(days([own({start: '2026-12-17'})]), [17, 18, 19]); assert.equal(C.stats(rows([own({start: '2026-12-17'})]), '2026-12').total, 1);
+  assert.equal(days([own({start: '2026-12-01'})]).length, 19); assert.deepEqual(days([own({start: '2026-12-01', loose: true})]), [1, 2, 3, 4, 5, 6, 7]);
+  const run = own({status: 'Ongoing', date: '2026-12-10'}); assert.deepEqual(days([run]), [10, 11, 12, 13, 14, 15, 16]); assert.deepEqual(days([{...run, status: 'Pending'}]), []); assert.equal(days([run], 'a', {o: ['2026-12-18']}).at(-1), 24);
+  assert.ok(C.silent(rows([run])[0], [], on)); assert.ok(!C.silent(rows([run])[0], ['2026-12-25'], on)); assert.deepEqual(days([run], 'a', {o: ['2026-12-27']}), [10, 11, 12, 13, 14, 15, 16, 27]);
+  const st = {s1: {n: 'Script', col: 'Script', o: 0, uids: ['a'], nm: 'A'}, s2: {n: 'Editing', col: 'Editing', o: 1, uids: ['b'], nm: 'B'}}, pr = o => ({id: 'p', isPipeline: true, title: 'নাটিকা ১', category: 'লেকচার', stages: st, sheetRoles: {Script: 'A', Editing: 'B'}, date: '2026-12-21', month: '2026-12', status: 'Ongoing', ...o});
+  assert.deepEqual(days([pr({readyDate: '2026-12-24', publishDate: '2026-12-26', status: 'Completed'})], 'b'), [21, 22, 23, 24]);
+  const dated = pr({stageDone: {s1: {at: '2026-12-23', by: 'a'}}}); assert.deepEqual(days([dated]), [21, 22, 23]); assert.deepEqual(days([dated], 'b'), [23, 24, 25, 26, 27]); assert.deepEqual(days([pr({stageDone: {s2: {at: '2026-12-25'}}})], 'b'), [21, 22, 23, 24, 25]);
+  assert.deepEqual(C.mine(rows([own({start: '2026-12-17'})]), [], 'a', '2026-12', '2026-12-21', () => null, '2026-12-15').empty, ['2026-12-15', '2026-12-16']);
+});
