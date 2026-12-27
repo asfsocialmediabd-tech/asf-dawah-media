@@ -27,6 +27,7 @@ function open() {
   // visitors are given a copy that holds only what the public pages show
   watch('settings', ref('config', S.auth === 'in' ? 'siteSettings' : 'public'), d => S.raw = d || {});
   watch('works', col('portfolio'), l => S.works = l.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')));
+  watch('leave', col('leave'), l => S.leave = Object.fromEntries(l.map(x => [x.id, x])));
   watch('shows', col('memberPortfolio'), l => S.shows = l.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')));
   if (S.auth === 'in') {
     watch('users', col('users'), l => { S.users = l; S.me = l.find(u => u.id === S.me.id) || S.me; });
@@ -57,8 +58,6 @@ function guarded() {
   const on = (...a) => watch(...a, more), byDate = l => l.sort((a, b) => b.at.localeCompare(a.at)), me = S.me.id;
   on('ideas', S.can('ideas') ? F.query(col('ideas'), F.orderBy('at', 'desc'), F.limit(200)) : F.query(col('ideas'), F.where('uid', '==', me)), l => S.ideas = byDate(l));
   on('recs', S.can('notes') ? F.query(col('memberNotes'), F.orderBy('at', 'desc'), F.limit(500)) : F.query(col('memberNotes'), F.where('uid', '==', me)), l => S.recs = byDate(l));
-  // days off: everybody's for those who look after the members, the own ones for the rest
-  if (S.can('notes')) on('leave', col('leave'), l => S.leave = Object.fromEntries(l.map(x => [x.id, x]))); else on('leave', ref('leave', me), d => S.leave = d ? {[me]: d} : {});
   if (S.can('gear')) { on('gear', col('gear'), l => S.gear = l.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))); on('bookings', col('bookings'), l => S.bookings = l.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))); } else { S.gear = []; S.bookings = []; }
   if (S.can('report')) on('reports', col('sheetReports'), l => S.reports = Object.fromEntries(l.map(x => [x.id, x]))); else S.reports = {};
   if (S.can('data')) { on('trash', F.query(col('trash'), F.orderBy('at', 'desc'), F.limit(100)), l => S.trash = l); on('log', F.query(col('activity'), F.orderBy('at', 'desc'), F.limit(100)), l => S.log = l); }
@@ -79,7 +78,7 @@ function tidy() {
 let mine;
 A.onAuthStateChanged(auth, user => {
   mine?.(); S.account = user && {email: user.email, name: user.displayName || '', photo: user.photoURL || '', google: user.providerData.some(p => p.providerId === 'google.com')};
-  if (!user) { S.auth = 'out'; S.me = null; S.users = []; S.tasks = []; S.daily = []; S.leave = {}; S.plans = {}; S.teamPlans = {}; S.reports = {}; S.recs = []; S.gear = []; S.bookings = []; S.meetings = []; S.board = {}; S.gearFree = null; open(); return S.changed(); }
+  if (!user) { S.auth = 'out'; S.me = null; S.users = []; S.tasks = []; S.daily = []; S.plans = {}; S.teamPlans = {}; S.reports = {}; S.recs = []; S.gear = []; S.bookings = []; S.meetings = []; S.board = {}; S.gearFree = null; open(); return S.changed(); }
   let was;
   mine = F.onSnapshot(ref('users', user.uid), d => {
     if (!d.exists() && d.metadata.fromCache) return;

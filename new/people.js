@@ -18,10 +18,10 @@ V.member = x => {
   const now = today().slice(0, 7), ym = ymOf(x), m = S.month(ym).members[id] || {total: 0, cats: {}, days: {}}, own = S.isIn && (S.me.id === id || S.can('others')), url = (k, only = '') => mURL(id, 'work', k) + (only && `/${only}`), o = ym === now && showOpen() ? openOf(id) : null;
   const hero = H`<section class="mhero"><div class="wrap">${face(id, 'xl')}<div>${IN && !full() ? '' : `<a class="bk2" href="#team">${ic('back')}${esc(txt('menu.team'))}</a>`}<h1>${esc(nm(u))}</h1><p class="ro">${esc(Core.show(u.designation))}</p>${u.bio ? `<p>${esc(u.bio)}</p>` : ''}${own ? H`<div class="row noprint"><a class="b w1" href="#show-${id}">${ic('plus')}Add to the portfolio</a><a class="b o" href="#profile-${id}">${ic('edit')}Profile</a></div>` : ''}</div></div></section>`;
   const year = Array.from({length: 12}, (_, i) => Core.addMonths(now, i - 11)).map(k => [k, S.month(k).members[id]?.total || 0]), top = Math.max(1, ...year.map(y => y[1])), n = m.days || {}, mx = Math.max(1, ...Object.values(n)), lead = (Core.at(ym + '-01').getDay() + 1) % 7;
-  const mark = IN && (S.me.id === id || S.can('notes')) ? dayMarks(id, ym) : null;
-  const days = Array.from({length: daysIn(ym)}, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, v = n[i + 1] || 0; return v ? `<a href="#${url(ym, i + 1)}" class="${v / mx > .55 ? 'hi' : ''} ${d === today() ? 't' : ''}" style="--k:${Math.round(18 + v / mx * 82)}%" aria-label="${Core.day(d)}, ${N(v, 'work')}">${nf(i + 1)}</a>` : mark ? (k => `<b class="f ${k.c} ${d === today() ? 't' : ''}" ${k.s ? `title="${k.s}"` : ''}>${nf(i + 1)}${k.t}</b>`)(mark(d)) : `<b class="f">${nf(i + 1)}</b>`; }).join('');
+  const dots = IN && (S.me.id === id || S.can('notes')), mark = dayMarks(id, ym, dots);
+  const days = Array.from({length: daysIn(ym)}, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, v = n[i + 1] || 0; return v ? `<a href="#${url(ym, i + 1)}" class="${v / mx > .55 ? 'hi' : ''} ${d === today() ? 't' : ''}" style="--k:${Math.round(18 + v / mx * 82)}%" aria-label="${Core.day(d)}, ${N(v, 'work')}">${nf(i + 1)}</a>` : (k => `<b class="f ${k.c} ${dots && d === today() ? 't' : ''}" ${k.s ? `title="${k.s}"` : ''}>${nf(i + 1)}${k.t}</b>`)(mark(d)); }).join('');
   const body = H`<section class="mmonth"><div class="row sp"><p class="msum"><b>${nf(m.total)}</b> ${T('Completed')}${o ? [['ready', 'Ready'], ['run', 'Running'], ['wait', 'Pending']].filter(([k]) => o[k]).map(([k, w]) => ` <span><b>${nf(o[k])}</b> ${T(w)}</span>`).join('') : ''}</p>${monthNav(k => mURL(id, k), ym)}</div>
-<div class="m3"><section class="panel"><h2>Day by day</h2><div class="days">${weekHead()}${'<i></i>'.repeat(lead)}${days}</div>${mark ? dayKey() : ''}<small>Darker means more work. Press a day to see its works.</small></section>
+<div class="m3"><section class="panel"><h2>Day by day</h2><div class="days">${weekHead()}${'<i></i>'.repeat(lead)}${days}</div>${dayKey(dots)}<small>Darker means more work. Press a day to see its works.</small></section>
 <section class="panel"><h2>By category</h2>${m.total ? bars(m.cats, 99, c => url(ym, catSlug(c))) : H`<p class="m">No completed work this month.</p>`}</section>
 <section class="panel"><h2>Last 12 months</h2><div class="year">${year.map(([k, v]) => `<a href="#${mURL(id, k)}" ${k === ym ? 'aria-current="true"' : ''} title="${Core.monthName(k)}: ${nf(v)}"><b>${v ? nf(v) : ''}</b><i style="height:${v ? 6 + v / top * 94 : 2}%"></i><small>${Core.monthName(k).slice(0, Lang.now === 'en' ? 3 : 99).split(' ')[0]}</small></a>`).join('')}</div></section></div>
 <div class="noprint"><a class="b p lg" href="#${url(ym)}">See all work${ic('next')}</a></div></section>${IN && (S.me.id === id || S.can('notes')) ? monthBox(id, ym) : ''}${folio(id, own)}`;
@@ -67,19 +67,20 @@ const sized = (f, max, room) => new Promise((ok, no) => { const i = new Image(),
 
 // ---------- between the member, the super admin and the Media Director. The database refuses everybody else.
 const factsOf = (uid, ym) => Core.mine(S.rows, S.recs, uid, ym, today(), d => offOf(uid, d), String(S.user(uid)?.createdAt || '').slice(0, 10));
-// ---------- days off. Only the person, the super admin and the Media Director see them, and the days with nothing added.
+// ---------- days off. Everybody sees them on a member's page, so that a day off is not taken for a day without work.
+// Working days with nothing added are marked only for the person, the super admin and the Media Director (dots).
 const offOf = (uid, d) => Core.dayOff(d, S.settings, S.leave[uid]), leaveReady = () => CONFIG.demo || !!S.loaded.leave;
 const offSay = o => o.n ? esc(o.n) : o.k === 'all' ? T('Weekly holiday') : o.week ? T('Own weekly day off') : T('Day off');
 // How a day without finished work looks in a small calendar: c is its class, t stands under the number, s is said aloud.
-function dayMarks(uid, ym) {
-  const empty = new Set(CONFIG.demo || ['leave', 'users', 'settings', 'recent', 'production', 'mine'].every(k => S.loaded[k]) ? factsOf(uid, ym).empty : []);
+function dayMarks(uid, ym, dots) {
+  const empty = new Set(!dots ? [] : CONFIG.demo || ['leave', 'users', 'settings', 'recent', 'production', 'mine'].every(k => S.loaded[k]) ? factsOf(uid, ym).empty : []);
   return d => { const o = offOf(uid, d); return o ? {c: o.k === 'own' ? 'o own' : 'o', t: o.k === 'own' ? `<small>${T('Off')}</small>` : '', s: offSay(o)} : empty.has(d) ? {c: 'e', t: '', s: T('Nothing added')} : {c: '', t: '', s: ''}; };
 }
-const dayKey = () => H`<p class="dkey"><span><i class="w"></i>Work</span><span><i class="o"></i>Off</span><span><i class="e"></i>Nothing added</span></p>`;
+const dayKey = dots => H`<p class="dkey"><span><i class="w"></i>Work</span><span><i class="o"></i>Off</span>${dots ? H`<span><i class="e"></i>Nothing added</span>` : ''}</p>`;
 // on the page of one day: say that it was a day off, or take that back
 function offBox(d) {
   const o = offOf(S.me.id, d), b = n => leaveReady() ? `<button class="b" data-a="leave" data-v="${d}">${n}</button>` : '';
-  return !o ? b(d === today() ? T('I am off today') : T('I was off on this day')) : `<div class="row"><span class="tag">${offSay(o)}</span>${o.k === 'own' && !o.week ? b(T('Not a day off')) : ''}</div>`;
+  return !o ? b(d === today() ? T('I am off today') : T('I was off on this day')) : `<div class="row"><span class="tag">${offSay(o)}</span>${o.k === 'own' && !o.week ? b(T('Not a day off')) : ''}</div>${o.k === 'own' ? H`<small>Visitors see it too, in the calendar on your page.</small>` : ''}`;
 }
 function weekOff() {
   const on = Core.weekNow(S.leave[S.me.id]), name = d => Core.weekday(Core.addDays('2026-12-20', d)); if (!leaveReady()) return '';

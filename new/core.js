@@ -55,7 +55,7 @@ const Core = (() => {
   const CHECKS = ['Title', 'Thumbnail', 'Description', 'Tags'], LINKS = [{name: 'As-Sunnah Foundation', url: 'https://assunnahfoundation.org'}, {name: 'Shaikh Ahmadullah', url: 'https://ahmadullah.info'}];
   // The only settings a visitor's browser ever receives. Roles, duties, plans and targets stay with the team.
   // The same names stand in firestore.final.rules (openKeys).
-  const OPEN = 'title subtitle notice logo siteLogo siteLogoLight look texts dict heroBadge heroHeading heroDesc heroLine1 heroLine2 heroScene addressBn addressEn channelLinks footLinks menuLinks menuHide creditLabel creditName creditRole creditPhoto creditLinkedin portfolioCategories catsNew quietCats platforms jobs sheetColumns sheetExtra sheetOrder sheetHide sheetNames homeShow homeOrder songs nasheed nasheedLink nasheedOff tvOff tvA tvB googleLogin signupOff'.split(' ');
+  const OPEN = 'title subtitle notice logo siteLogo siteLogoLight look texts dict heroBadge heroHeading heroDesc heroLine1 heroLine2 heroScene addressBn addressEn channelLinks footLinks menuLinks menuHide creditLabel creditName creditRole creditPhoto creditLinkedin portfolioCategories catsNew quietCats platforms jobs sheetColumns sheetExtra sheetOrder sheetHide sheetNames homeShow homeOrder songs nasheed nasheedLink nasheedOff tvOff tvA tvB googleLogin signupOff offDays holidays'.split(' ');
   const openSettings = raw => Object.fromEntries(OPEN.filter(k => raw[k] !== undefined).map(k => [k, raw[k]]));
   const settings = (raw = {}) => { own = new Map(Object.entries(raw.dict || {}).map(([k, v]) => [same(k), v])); return {
     planTargetCount: 50, ...raw,
