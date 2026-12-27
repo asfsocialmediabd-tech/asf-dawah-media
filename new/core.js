@@ -66,7 +66,7 @@ const Core = (() => {
     pubChecks: raw.pubChecks || CHECKS, footLinks: raw.footLinks || LINKS,
     approvers: {first: '', final: '', ...raw.approvers}, homeShow: {month: true, plan: true, people: true, pending: true, works: true, channels: true, credit: true, ...raw.homeShow},
     homeOrder: homeOrder(raw.homeOrder || []), menuHide: raw.menuHide || [], menuLinks: raw.menuLinks || [], jobs: raw.jobs?.length ? raw.jobs : JOBS, heroScene: raw.heroScene || 'studio', roles: roles(raw.roles), texts: raw.texts || {},
-    grants: raw.grants || {}, keeper: raw.keeper || '', offDays: raw.offDays || [5], days: raw.days || [],
+    grants: raw.grants || {}, keeper: raw.keeper || '', offDays: raw.offDays || [5], holidays: raw.holidays || [], days: raw.days || [],
     songs: raw.songs || (raw.nasheed ? [{k: 'nasheed', n: 'Nasheed', link: raw.nasheedLink || ''}] : [])
   }; };
   // a part added later takes its usual place among the ones already put in order
@@ -457,15 +457,29 @@ const Core = (() => {
     const end = t.readyDate || t.publishDate || on, given = Math.max(1, daysBetween(t.date, t.dueDate) + 1), took = Math.max(1, daysBetween(t.date, end) + 1), late = Math.max(0, daysBetween(t.dueDate, end) - waited);
     return {given, took, late, done: phase(t) !== 'running', end};
   }
-  // One person's month for the private box: finished in time, late, sent back, and working days on which nothing was added.
-  function mine(rows, recs, uid, ym, on, off = [5], since = '') {
-    const seen = new Map(), days = new Set(), out = {inTime: 0, late: [], backs: recs.filter(r => r.uid === uid && r.kind === 'back' && iso(new Date(r.at)).slice(0, 7) === ym), empty: []};
+  // Is this a day on which no work is expected? {k: 'all'} for everybody (the weekly closing or a holiday, n is its name), {k: 'own'} for this
+  // person's own leave: one day, or a day of every week from one date to another. Nothing back means a working day.
+  function dayOff(d, s, own) {
+    const h = s.holidays.find(h => d >= h.from && d <= h.to), w = at(d).getDay(); if (h) return {k: 'all', n: h.n}; if (s.offDays.includes(w)) return {k: 'all', n: ''};
+    return own?.days?.[d] ? {k: 'own'} : own?.weekly?.some(x => x.d === w && d >= x.from && (!x.to || d <= x.to)) ? {k: 'own', week: true} : null;
+  }
+  const weekNow = own => (own?.weekly || []).filter(x => !x.to).map(x => x.d);
+  // The own weekly day changed today. The first one counts for the past too; a later change leaves the past as it was. What was pressed today by mistake is simply undone.
+  function weekSet(list = [], d, on) {
+    const end = addDays(on, -1), i = list.findIndex(x => x.d === d && !x.to), j = list.findIndex(x => x.d === d && x.to === end), put = (n, up) => list.map((x, m) => m === n ? {...x, ...up} : x);
+    if (i >= 0) return list[i].set === on ? list.filter((_, m) => m !== i) : put(i, {to: end});
+    return j >= 0 ? put(j, {to: ''}) : [...list, {d, from: list.some(x => x.to) ? on : '', to: '', set: on}];
+  }
+  // One person's month for the private box: finished in time, late, sent back, own days off, and working days on which nothing was added.
+  // `free` tells what kind of free day a date is, as dayOff does.
+  function mine(rows, recs, uid, ym, on, free = () => null, since = '') {
+    const seen = new Map(), days = new Set(), out = {inTime: 0, late: [], backs: recs.filter(r => r.uid === uid && r.kind === 'back' && iso(new Date(r.at)).slice(0, 7) === ym), empty: [], leave: []};
     for (const r of rows) if (r.uid === uid) { if (!r.k && isDate(r.date)) days.add(r.date); if (r.done && isDate(r.date)) days.add(r.date); if (r.k) seen.set(r.id, r.t); }
     for (const [id, t] of seen) {
       const w = recs.filter(r => r.uid === uid && r.kind === 'why' && r.ref === id).reduce((n, r) => Math.max(n, +r.days || 0), 0), p = pace(t, on, w); if (!p || (p.done ? p.end.slice(0, 7) !== ym : !p.late || on.slice(0, 7) !== ym)) continue;
       if (p.late) out.late.push({id, t, ...p, waited: w}); else out.inTime++;
     }
-    for (let d = ym + '-01'; d.slice(0, 7) === ym && d < on; d = addDays(d, 1)) if (d >= since && !off.includes(at(d).getDay()) && !days.has(d)) out.empty.push(d);
+    for (let d = ym + '-01'; d.slice(0, 7) === ym && d <= on; d = addDays(d, 1)) if (d >= since && !days.has(d)) { const o = free(d); if (o?.k === 'own') out.leave.push(d); else if (!o && d < on) out.empty.push(d); }
     return out;
   }
 
@@ -482,6 +496,6 @@ const Core = (() => {
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

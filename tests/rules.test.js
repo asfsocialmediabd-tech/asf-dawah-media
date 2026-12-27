@@ -70,6 +70,13 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       await no(getDocs(collection(out, 'daily'))); await no(getDocs(collection(nw, 'daily')));
       await no(deleteDoc(doc(ali, 'daily/d1'))); await no(deleteDoc(doc(bel, 'daily/mine'))); await yes(deleteDoc(doc(ali, 'daily/mine'))); await yes(deleteDoc(doc(dir, 'daily/d1')));
     });
+    if (final) await t.test('days off: written by the person, read also by those who look after the members', async () => {
+      const x = {days: {'2026-12-24': true}, weekly: []}, L = 'leave/ali';
+      await yes(getDoc(doc(ali, L))); await yes(setDoc(doc(ali, L), x)); await yes(updateDoc(doc(ali, L), {'days.2026-12-23': true, weekly: [{d: 6, from: '', to: ''}]})); await yes(updateDoc(doc(ali, L), {'days.2026-12-23': deleteField()}));
+      for (const y of [{...x, more: 1}, {days: 'x', weekly: []}, {days: {}}]) await no(setDoc(doc(ali, L), y));
+      for (const u of [dir, boss]) { await yes(getDocs(collection(u, 'leave'))); await no(setDoc(doc(u, L), x)); }
+      for (const u of [bel, as('pro'), nw, out]) { await no(getDoc(doc(u, L))); await no(getDocs(collection(u, 'leave'))); await no(setDoc(doc(u, L), x)); } await no(setDoc(doc(nw, 'leave/new'), x)); await no(deleteDoc(doc(ali, L)));
+    });
     if (final) await t.test('the public copy of the settings can only repeat the settings', async () => {
       const con = as('con'), P = 'config/public';
       await no(setDoc(doc(ali, P), {title: 'x'})); await no(setDoc(doc(con, P), {title: 'other'})); await no(setDoc(doc(con, P), {title: 'x', grants: {gear: ['bel']}})); await no(setDoc(doc(con, P), {title: 'x', notice: 'new'})); await yes(setDoc(doc(con, P), {title: 'x'}));
@@ -115,7 +122,7 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       await yes(getDoc(doc(out, 'plans/' + mon))); await yes(getDoc(doc(out, 'plans/' + mo(1)))); for (const m of [mo(2), mo(-1)]) { await no(getDoc(doc(out, 'plans/' + m))); await no(getDoc(doc(nw2, 'plans/' + m))); await yes(getDoc(doc(ali, 'plans/' + m))); }
       await yes(getDocs(collection(ali, 'plans'))); await no(setDoc(doc(out, 'plans/' + mon), {items: {}}));
       for (const u of [ali, as('con')]) await no(updateDoc(doc(u, 'plans/' + mon), {'items.a': {t: 'x'}})); for (const u of [lead, dir, boss]) await yes(updateDoc(doc(u, 'plans/' + mon), {'items.a': {t: 'x'}}));
-      await yes(updateDoc(doc(lead, 'config/siteSettings'), {days: []})); await no(updateDoc(doc(lead, 'config/siteSettings'), {title: 'q'})); await no(updateDoc(doc(ali, 'config/siteSettings'), {days: []})); for (const k of ['grants', 'keeper', 'songs', 'offDays']) await no(updateDoc(doc(dir, 'config/siteSettings'), {[k]: 'x'})); await yes(updateDoc(doc(dir, 'config/siteSettings'), {dict: {a: {en: 'b'}}}));
+      await yes(updateDoc(doc(lead, 'config/siteSettings'), {days: []})); await no(updateDoc(doc(lead, 'config/siteSettings'), {title: 'q'})); await no(updateDoc(doc(ali, 'config/siteSettings'), {days: []})); for (const k of ['grants', 'keeper', 'songs', 'offDays', 'holidays']) await no(updateDoc(doc(dir, 'config/siteSettings'), {[k]: 'x'})); await yes(updateDoc(doc(dir, 'config/siteSettings'), {dict: {a: {en: 'b'}}}));
     });
     await t.test('team lines of the plan, and the report for the sheet', async () => {
       const P = 'teamPlans/' + mo(1), R = 'sheetReports/2026-12', lead = as('lead'), con = as('con');
