@@ -1079,5 +1079,6 @@ const BN = {
   "Eid, government holidays and the like. They show in every member’s calendar. For one day give only the first date.": "ঈদ, সরকারি ছুটি ইত্যাদি। সব সদস্যের ক্যালেন্ডারে দেখাবে। একদিনের ছুটি হলে শুধু প্রথম দিন দিন।",
   "First day": "প্রথম দিন",
   "Last day": "শেষ দিন",
-  "The last day is before the first day": "শেষ দিন প্রথম দিনের আগে হয়ে গেছে"
+  "The last day is before the first day": "শেষ দিন প্রথম দিনের আগে হয়ে গেছে",
+  "To look at only": "শুধু দেখার জন্য"
 };

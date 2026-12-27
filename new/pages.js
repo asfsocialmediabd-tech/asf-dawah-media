@@ -46,8 +46,10 @@ let IN = false; // whether the page being drawn stands inside, beside the menu
 // beside the page keeps them inside, until they go to the home page or press the public menu.
 let inside = true; try { inside = sessionStorage.getItem('dm-in') !== '0'; } catch {}
 const step = v => { inside = v; try { sessionStorage.setItem('dm-in', v ? '1' : '0'); } catch {} };
-const editBtn = (may = mayIn('production')) => S.isIn && !IN && may ? H`<button class="b" data-a="stepin">${ic('edit')}Open to edit</button>` : '';
-const full = () => S.can('others'), NEEDS = {production: ['prod', 'approve', 'publish'], monthly: ['export'], category: ['export'], open: ['export'], plan: ['plan'], team: [], works: []};
+const editBtn = (may = runs()) => S.isIn && !IN && may ? H`<button class="b" data-a="stepin">${ic('edit')}Open to edit</button>` : '';
+const full = () => S.can('others'), NEEDS = {monthly: ['export'], category: ['export'], open: ['export'], plan: ['plan'], team: [], works: []};
+// The production sheet is seen by the whole team as the Media Director sees it; those who only look can change nothing in it.
+const runs = () => full() || ['prod', 'approve', 'publish'].some(S.can);
 const mayIn = p => full() || !NEEDS[p] || NEEDS[p].some(S.can);
 const NAV = () => [['work', txt('nav.work'), 'work'], ['daily', T('Today and tomorrow'), 'clock'], [mURL(S.me.id), T('My month'), 'star', 'mine'], ...MENU.slice(1).map((k, i) => [k, txt('menu.' + k), ['production', 'report', 'team', 'play'][i]]), ['plan', txt('plan.h'), 'cal'], ...(S.can('gear') ? [['gear', T('Equipment'), 'gear']] : []), ['ideas', T('Idea box'), 'idea'], ...(isDesk() ? [['admin', T('Dashboard'), 'admin']] : [])].filter(x => mayIn(x[0]));
 const isDesk = () => ['lists', 'site', 'data', 'others', 'notes'].some(S.can);
