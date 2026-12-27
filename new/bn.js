@@ -1055,5 +1055,11 @@ const BN = {
   "Given to {0}": "{0}-কে দেওয়া হয়েছে",
   "{0} gave you work for the day": "{0} আপনাকে দিনের কাজ দিয়েছেন",
   "Last date": "শেষ তারিখ",
-  "Begins": "শুরু হবে"
+  "Begins": "শুরু হবে",
+  "Choose a day": "তারিখ বাছুন",
+  "The small number is how many works that day has.": "ছোট সংখ্যাটি ওই দিনের কাজের সংখ্যা।",
+  "{0}: no work on this day": "{0}: এই দিনে কোনো কাজ নেই",
+  "Hide the extra columns": "বাড়তি কলাম লুকান",
+  "Show the hidden columns": "লুকানো কলাম দেখান",
+  "Starts": "শুরু"
 };

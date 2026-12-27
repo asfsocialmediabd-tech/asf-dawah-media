@@ -25,6 +25,7 @@ function render(enter) {
   const {p, id} = page(), spots = !enter && !calm.matches ? where2() : null, app = $('#app'), mine = S.isIn && mineP(p, id), on = mine ? mURL(S.me.id) : PARENT[p] || p, act = document.activeElement, had = act?.id && app.contains(act) && {id: act.id, a: act.type === 'text' || act.tagName === 'TEXTAREA' || act.type === 'search' ? act.selectionStart : null};
   document.title = `${T(TITLES[p] || 'Team login')} | Dawah Media${CONFIG.demo ? ' sample' : ''}`;
   const kept = {}; app.querySelectorAll('[data-keep]').forEach(e => kept[e.dataset.keep] = e.scrollLeft);
+  const stay = holdSheet(enter);
   const secret = enter ? [] : [...app.querySelectorAll('input[type=password]')].filter(e => e.id && e.value).map(e => [e.id, e.value]); // never kept anywhere, only carried over
   if (p === 'home') step(false); else if (S.isIn && !OPEN.includes(p)) step(true);
   IN = INSIDE(p, id); paint(); const body = V[p](id), bar = IN ? NAV() : [];
@@ -36,10 +37,26 @@ function render(enter) {
   for (const [k, v] of secret) { const el = document.getElementById(k); if (el) el.value = v; }
   app.querySelectorAll('.grow').forEach(grow); app.querySelectorAll('details[data-d]').forEach(e => { if (U.od.has(e.dataset.d)) e.open = true; else if (U.oc.has(e.dataset.d)) e.open = false; });
   app.querySelectorAll('[data-keep]').forEach(e => { if (kept[e.dataset.keep]) e.scrollLeft = kept[e.dataset.keep]; });
+  stay();
   if (had) { const el = document.getElementById(had.id); el?.focus({preventScroll: true}); if (had.a !== null) try { el.setSelectionRange(had.a, had.a); } catch {} }
   if (spots) glide(spots);
   if (enter && !calm.matches) { app.querySelectorAll('[data-see],[data-n]').forEach(el => seen.observe(el)); }
 }
+// The page is drawn again after every change. The sheet stays where the eye was: the row just touched, or else the
+// first one in sight, keeps its place even when rows above it come or go. Another month, tab or order begins at the top.
+const inView = () => [route().p, U.view, pYm(), U.pt || '', U.pq || '', U.pw || '', U.typed['p-q'] || '', U.sort?.k, U.sort?.down].join('|');
+let seenAs = '', leftAt = null;
+function holdSheet(enter) {
+  const box = $('.master'), cards = $('.mcards'), rows = [...document.querySelectorAll(':is(.master,.mcards) [data-k^="r"]')], was = seenAs, y = box ? box.scrollTop : scrollY;
+  seenAs = inView(); if ((box || cards) && route().p !== 'production') leftAt = {as: was, y, page: scrollY};
+  if (enter || !rows.length || was !== seenAs) return () => {};
+  const high = box ? box.clientHeight : innerHeight, inSight = e => e.offsetTop + e.offsetHeight > y + 50 && e.offsetTop < y + high, hot = U.at && Date.now() - U.at.t < 8000 && rows.find(e => e.dataset.k === 'r' + U.at.id), e = hot && inSight(hot) ? hot : rows.find(inSight), k = e?.dataset.k, off = e && e.offsetTop - y;
+  return () => { const now = $('.master'), n = k && document.querySelector(`[data-k="${k}"]`), to = n ? n.offsetTop - off : y; if (now && box) now.scrollTop = to; else if (cards && !now && Math.abs(to - scrollY) > 1) scrollTo(0, to); };
+}
+// back from the page of one work, the sheet is where it was left
+function backToSheet(from) { if (route().p !== 'production' || !/^#project-/.test(from) || leftAt?.as !== inView()) return false; const box = $('.master'); if (box) box.scrollTop = leftAt.y; scrollTo(0, leftAt.page); return true; }
+document.addEventListener('pointerdown', e => { const r = e.target.closest?.('[data-k^="r"]'); if (r) U.at = {id: r.dataset.k.slice(1), t: Date.now()}; }, true);
+document.addEventListener('change', e => { const c = e.target.dataset?.cell; if (c) U.at = {id: c.split('|')[0], t: Date.now()}; }, true);
 // Numbers count up and sections wake when they come into view, not before.
 const seen = new IntersectionObserver(l => l.forEach(({target: t, isIntersecting}) => { if (!isIntersecting) return; seen.unobserve(t); if ('see' in t.dataset) t.classList.add('seen'); if (t.dataset.n) countUp(t); }), {threshold: .15});
 // When something changes, rows and cards slide to their new places instead of jumping.
@@ -109,7 +126,9 @@ Object.assign(A, {
   // production
   view: v => { U.view = v; keep('dm-view', v); }, pm: v => goMonth(Core.addMonths(pYm(), +v)), carry: () => { U.carry = !U.carry; keep('dm-carry', U.carry ? 'on' : 'off'); }, ptab: v => U.pt = v, pq: v => { const here = route().p === 'production'; U.pq = here && U.pq === v ? '' : v; if (U.pq) { U.pt = ''; U.carry = true; if (U.view === 'cal') U.view = 'sheet'; } return here ? 0 : 1; }, allcols: () => U.allcols = !U.allcols, sort: v => U.sort = U.sort?.k !== v ? {k: v} : U.sort.down ? null : {k: v, down: 1},
   pop: (v, e) => { openPop(e.target.closest('[data-a]')); return 1; }, tick: (v, e) => { tick(...v.split('|'), e); return 1; }, rate: v => { const [id, n] = v.split('|'), t = S.tasks.find(t => t.id === id); run(S.setCell(id, 'rating', +t.rating === +n ? 0 : +n), ''); return 1; }, xcheck: v => { const [id, k] = v.split('|'); run(S.setCell(id, 'x:' + k, !S.tasks.find(t => t.id === id).extra?.[k]), ''); return 1; },
-  newrow: async () => { const now = today(), ym = pYm(), date = ym === 'all' || ym === now.slice(0, 7) ? now : ym + '-01', r = await run(S.newRows([{date}]), ''); if (!r) return 1; const id = r.r[0]; if (route().p !== 'production') return go('production'), 1; U.pt = U.pq = U.pw = ''; U.sort = null; if (innerWidth <= 760) { U.od.add('m' + id); } else U.view = 'sheet'; render(); const el = document.getElementById('c-' + id); el?.scrollIntoView({block: 'center'}); el?.focus({preventScroll: true}); return 1; },
+  newrow: async () => { const now = today(), ym = pYm(), date = ym === 'all' || ym === now.slice(0, 7) ? now : U.pday?.startsWith(ym) ? U.pday : ym + '-01', r = await run(S.newRows([{date}]), ''); if (!r) return 1; const id = r.r[0]; if (route().p !== 'production') return go('production'), 1; U.pt = U.pq = U.pw = ''; U.sort = null; delete U.typed['p-q']; if (innerWidth <= 760) { U.od.add('m' + id); } else U.view = 'sheet'; render(); const el = document.getElementById('c-' + id); bringRow(el?.closest('[data-k]')); el?.focus({preventScroll: true}); return 1; },
+  daypick: (v, e) => { dayPick(e.target.closest('[data-a]')); return 1; }, today: () => { toDay(today()); return 1; },
+  sheetmore: (v, e) => { showList(e.target.closest('[data-a]'), {title: T('More'), on: [], items: [...(U.view === 'sheet' ? [{v: 'allcols', n: T(U.allcols ? 'Hide the extra columns' : 'Show the hidden columns'), h: ic('sheet')}] : []), {v: 'lec', n: T('Lectures and their clips'), h: ic('link')}, ...(S.can('export') || maySheet() ? [{v: 'sheetbook', n: 'Excel', h: ic('save')}, {v: 'print', n: 'PDF', h: ic('save')}] : [])], act: k => { if (k === 'lec') return go('lectures' + (pYm() === 'all' ? '' : '-' + pYm())); if (A[k]() !== 1) render(); }}); return 1; },
   rowmenu: (v, e) => { const t = S.tasks.find(t => t.id === v), nx = Core.nextTitle(Core.cleanTitle(t.title)); showList(e.target.closest('[data-a]'), {title: ttlOf(t), on: [], items: [...(route().p === 'project' ? [] : [{v: 'open', n: T('Open its page'), h: ic('next')}]), {v: 'same', n: T('Next part, same people'), s: nx, h: ic('copy')}, {v: 'next', n: T('Next part, no names'), s: nx, h: ic('plus')}, {v: 'del', n: T('Delete'), h: ic('del')}], act: async k => { if (k === 'open') return go('project-' + v); if (k === 'del') return bin('tasks', t, ttlOf(t), route().p === 'project' ? 'production' : ''); const r = await run(S.nextPart(v, k === 'same'), T('The next part is on the sheet'), id => S.bin('tasks', {id}, nx)); if (r && route().p === 'project') go('project-' + r.r); }}); return 1; },
   paste: () => { U.paste = !U.paste; }, sheetbook: () => { book(`production-${pYm()}`, sheetBook()); return 1; },
   adv: (v, e) => { const t = S.tasks.find(t => t.id === v), s = state(t); if (s.step === 'first' && !canApprove('final')) tick(v, 'first', e); else moveCard(v, nextPlace(t, s), e); return 1; },
@@ -280,11 +299,11 @@ document.addEventListener('pointerdown', e => { if (list && !e.target.closest('#
 
 let where = location.hash;
 function arrive() {
-  const {p, id} = route(); closeList(); if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.dy = null; U.hist = null; U.play = U.big = U.why = U.pe = U.me = ''; U.allnotes = 0; where = location.hash; }
+  const {p, id} = route(), from = where; closeList(); if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.dy = null; U.hist = null; U.play = U.big = U.why = U.pe = U.me = ''; U.allnotes = 0; where = location.hash; }
   U.d = fresh(p === 'add' && Core.isDate(id) && id <= today() ? id : today()); if (p === 'edit') U.e = {}; U.sel = []; U.more = 0; U.pick = ''; U.paste = 0;
   if (p === 'notices' && S.isIn) { keep('dm-due', dueKey()); U.fresh = new Set(S.notices.filter(n => !n.seen).map(n => n.id)); S.readNotices().catch(() => {}); }
   if (p !== 'home') Sound.quiet(); if (!['home', 'works', 'team', 'login', 'signup', 'forgot', 'video'].includes(p)) U.live = 0;
-  const draw = () => { render(1); try { history.replaceState({in: inside}, ''); } catch {} scrollTo(0, 0); };
+  const draw = () => { render(1); try { history.replaceState({in: inside}, ''); } catch {} if (!backToSheet(from)) scrollTo(0, 0); };
   document.startViewTransition && !calm.matches && !document.hidden ? document.startViewTransition(draw).ready.catch(() => {}) : draw();
 }
 // Back and forward return to the page as it was, inside or not. The public menu and footer never lead inside.
