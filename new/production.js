@@ -3,12 +3,14 @@
 const maySheet = () => S.can('prod');
 const VIEWS = [['sheet', 'Sheet', 'sheet'], ['board', 'Board', 'board'], ['cal', 'Calendar', 'cal']];
 const TABS = [['', 'All'], ['upcoming', 'Upcoming'], ['running', 'Running'], ['pending', 'Pending'], ['ready', 'Ready'], ['published', 'Published']];
-const pYm = () => U.pm || today().slice(0, 7), startM = t => String(t.date || t.month || '').slice(0, 7);
+// Somebody who only looks starts, from the own menu, with the works they are on, of all months; one press shows everybody's.
+const onlyMine = () => IN && !runs() && U.scope !== 'all', myProd = t => crewHas(t, S.me.id) || !!t.plan?.who?.includes(S.me.id), sheetOf = () => onlyMine() ? S.prods.filter(myProd) : S.prods;
+const pYm = () => { const now = today().slice(0, 7), m = U.pm || (onlyMine() ? 'all' : now); return m === 'all' && IN && U.view === 'cal' ? now : m; }, startM = t => String(t.date || t.month || '').slice(0, 7);
 
 // The rows of the chosen month: started or published in it, and unfinished ones from before when that is on.
 function sheetRows() {
   const ym = pYm(), q = (U.typed['p-q'] || '').trim().toLowerCase();
-  let l = S.prods.filter(t => ym === 'all' || startM(t) === ym || (t.publishDate || '').slice(0, 7) === ym || ((U.carry || !IN) && Core.phase(t) !== 'published' && startM(t) < ym)).map(t => ({t, s: state(t)}));
+  let l = sheetOf().filter(t => ym === 'all' || startM(t) === ym || (t.publishDate || '').slice(0, 7) === ym || ((U.carry || !IN) && Core.phase(t) !== 'published' && startM(t) < ym)).map(t => ({t, s: state(t)}));
   if (q) l = l.filter(({t, s}) => (t.title + ' ' + Core.show(catOf(t)) + ' ' + catOf(t) + ' ' + (t.platform || '') + ' ' + s.st.flatMap(x => [...x.uids.map(nameOf), ...x.out]).join(' ')).toLowerCase().includes(q));
   if (!IN) return l;
   if (U.pw) l = l.filter(x => x.s.st.some(s => s.uids.includes(U.pw)));
@@ -16,7 +18,7 @@ function sheetRows() {
   return l;
 }
 const sortVal = (c, {t, s}) => c.role ? (s.st.find(x => x.col === c.role)?.uids.map(nameOf).join() || '') : {title: ttlOf(t), cat: Core.show(catOf(t)), platform: t.platform, date: t.date, ready: t.readyDate, publish: t.publishDate, shoot: t.shootingDate, due: t.dueDate, days: +Core.workDays(t, today()) || 0, coord: +!!t.coordApproved, final: +!!t.finalApproved, archiving: t.archiving, rating: +t.rating || 0, status: s.on}[c.k] ?? t.extra?.[c.x] ?? '';
-const sorted = l => { const c = U.sort && Core.sheetCols(S.settings).find(c => c.k === U.sort.k), way = U.sort?.down ? -1 : 1; return c ? [...l].sort((a, b) => { const x = sortVal(c, a), y = sortVal(c, b); return x === '' ? 1 : y === '' ? -1 : way * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'bn')); }) : [...l].sort((a, b) => (a.t.date || '9').localeCompare(b.t.date || '9') || (a.t.createdAt || '').localeCompare(b.t.createdAt || '')); };
+const sorted = l => { const c = U.sort && Core.sheetCols(S.settings).find(c => c.k === U.sort.k), way = U.sort?.down ? -1 : 1; return c ? [...l].sort((a, b) => { const x = sortVal(c, a), y = sortVal(c, b); return x === '' ? 1 : y === '' ? -1 : way * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'bn')); }) : [...l].sort((a, b) => (a.t.date || '9').localeCompare(b.t.date || '9') || (a.t.createdAt || '').localeCompare(b.t.createdAt || '')).sort((a, b) => onlyMine() ? (b.t.date || '9').localeCompare(a.t.date || '9') : 0); };
 
 // ---------- one cell. `ed` is true only for people who may change the sheet.
 // In the sheet the same things take less room: a short month, the mark of the site, small photos with the names after them.
@@ -104,7 +106,7 @@ const ON = [['date', 'Starts'], ['shootingDate', 'Shooting'], ['dueDate', 'Due']
 function dayPick(b) {
   closeList(); let ym = pYm() === 'all' ? today().slice(0, 7) : pYm(); const p = document.createElement('div'); p.id = 'pop'; p.className = 'dpk'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', T('Choose a day')); list = {p, b: 'daypick'};
   const draw = () => {
-    const n = {}; S.prods.forEach(t => new Set(ON.map(([k]) => t[k]).filter(d => d?.startsWith(ym))).forEach(d => n[d] = (n[d] || 0) + 1));
+    const n = {}; sheetOf().forEach(t => new Set(ON.map(([k]) => t[k]).filter(d => d?.startsWith(ym))).forEach(d => n[d] = (n[d] || 0) + 1));
     p.innerHTML = H`<div class="row sp nw"><button class="ib" data-m="-1" aria-label="Month before">${ic('back')}</button><b>${Core.monthName(ym)}</b><button class="ib" data-m="1" aria-label="Next month" ${ym >= Core.addMonths(today().slice(0, 7), 3) ? 'disabled' : ''}>${ic('next')}</button></div><div class="dg"><div class="dn">${weekHead()}</div>${'<i></i>'.repeat((Core.at(ym + '-01').getDay() + 1) % 7)}${Array.from({length: daysIn(ym)}, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`; return `<button data-day="${d}" class="${d === today() ? 't' : ''} ${d === U.pday ? 'on' : ''}" aria-label="${Core.day(d)}${n[d] ? ', ' + N(n[d], 'work') : ''}">${nf(i + 1)}<small>${n[d] ? nf(n[d]) : ''}</small></button>`; }).join('')}</div><small>The small number is how many works that day has.</small>`;
   };
   document.body.append(p); draw(); if (innerWidth > 680) { const r = b.getBoundingClientRect(); p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 12, r.left)) + 'px'; p.style.top = Math.max(8, Math.min(innerHeight - p.offsetHeight - 8, r.bottom + 6)) + 'px'; }
@@ -115,7 +117,7 @@ function toDay(d) {
   const ym = d.slice(0, 7); U.pday = d; if (pYm() !== 'all' && pYm() !== ym) goMonth(ym);
   if (U.view === 'cal') { if (pYm() !== ym) goMonth(ym); render(); return flash([...document.querySelectorAll('.cg>div:not(.o)')].slice(+d.slice(8) - 1, +d.slice(8))); }
   U.view = 'sheet'; U.pt = U.pq = U.pw = ''; U.sort = null; delete U.typed['p-q'];
-  const l = sorted(sheetRows()).map(x => x.t), on = l.filter(t => touches(t, d)), before = l.filter(t => t.date && t.date <= d);
+  const l = sorted(sheetRows()).map(x => x.t), on = l.filter(t => touches(t, d)), before = l.filter(t => t.date && t.date <= d).sort((a, b) => a.date.localeCompare(b.date));
   // works that start on the day; else, on another day than today, those with something else on it; else the nearest place by date
   const to = l.find(t => t.date === d) || (d !== today() && on[0]) || before.at(-1) || l[0]; if (to && l.indexOf(to) >= 120) U.more = 1;
   render(); const row = t => document.querySelector(`[data-k="r${t.id}"]`); if (to) flash([row(to), ...on.map(row)].filter((x, i, a) => x && a.indexOf(x) === i), !on.length);
@@ -202,7 +204,7 @@ document.addEventListener('touchmove', e => { if (drag?.on) e.preventDefault(); 
 function calendar() {
   const ym = pYm() === 'all' ? today().slice(0, 7) : pYm(), n = daysIn(ym), lead = (Core.at(ym + '-01').getDay() + 1) % 7, on = {}, q = (U.typed['p-q'] || '').trim().toLowerCase();
   const put = (d, k, t) => { if (d?.startsWith(ym)) (on[d] ||= []).push([k, t]); };
-  for (const t of S.prods) { if (q && !(t.title + (t.memberName || '')).toLowerCase().includes(q) || U.pw && !Core.stages(t, S.folk).some(s => s.uids.includes(U.pw)) || !IN && quietC(catOf(t))) continue; put(t.shootingDate, 'shoot', t); if (t.publishDate) put(t.publishDate, 'pub', t); else if (IN) put(t.dueDate, 'due', t); }
+  for (const t of sheetOf()) { if (q && !(t.title + (t.memberName || '')).toLowerCase().includes(q) || U.pw && !Core.stages(t, S.folk).some(s => s.uids.includes(U.pw)) || !IN && quietC(catOf(t))) continue; put(t.shootingDate, 'shoot', t); if (t.publishDate) put(t.publishDate, 'pub', t); else if (IN) put(t.dueDate, 'due', t); }
   const W = {shoot: 'Shooting', ...(IN ? {due: 'Due'} : {}), pub: 'Published'};
   return H`<div class="row key">${Object.entries(W).map(([k, w]) => `<span class="ev ${k}">${T(w)}</span>`).join('')}</div><div class="cal2"><div class="dn">${weekHead()}</div><div class="cg">${'<div class="o"></div>'.repeat(lead)}${Array.from({length: n}, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, l = on[d] || []; return `<div class="${d === today() ? 't' : ''} ${l.length ? '' : 'e'}"><b>${nf(i + 1)}<em> ${Core.weekday(d)}</em></b>${l.map(([k, t]) => `<a class="ev ${k}" href="#project-${t.id}" title="${T(W[k])}">${esc(ttlOf(t))}</a>`).join('')}</div>`; }).join('')}</div></div>`;
 }
@@ -226,14 +228,14 @@ function visitorProject(t, s, ttl) {
 }
 
 V.production = () => {
-  const ed = maySheet(), ym = pYm(), now = today().slice(0, 7), all = sheetRows(), n = k => all.filter(x => x.s.on === k).length, l = U.pt ? all.filter(x => x.s.on === U.pt) : all, late = S.prods.filter(t => state(t).late).length, wait = S.prods.filter(t => ['first', 'final'].includes(state(t).step)).length;
+  const ed = maySheet(), ym = pYm(), now = today().slice(0, 7), all = sheetRows(), n = k => all.filter(x => x.s.on === k).length, l = U.pt ? all.filter(x => x.s.on === U.pt) : all, late = sheetOf().filter(t => state(t).late).length, wait = sheetOf().filter(t => ['first', 'final'].includes(state(t).step)).length;
   const nav = H`<div class="mnav"><button class="ib" data-a="pm" data-v="-1" aria-label="Month before" ${ym === 'all' ? 'disabled' : ''}>${ic('back')}</button><label class="mpick"><b>${ym === 'all' ? T('All months') : Core.monthName(ym)}</b>${ic('down')}<select data-pm aria-label="Month">${opts([['all', T('All months')], ...monthsOf()], ym)}</select></label><button class="ib" data-a="pm" data-v="1" aria-label="Next month" ${ym === 'all' || ym >= Core.addMonths(now, 3) ? 'disabled' : ''}>${ic('next')}</button></div>`;
   if (!IN) return visitorProduction(nav);
-  const chips = H`<div class="row fl"><button class="chip r" data-a="pq" data-v="late" aria-pressed="${U.pq === 'late'}">${T('Late')} <b>${nf(late)}</b></button><button class="chip" data-a="pq" data-v="tick" aria-pressed="${U.pq === 'tick'}">${T('Waiting for approval')} <b>${nf(wait)}</b></button><select data-pw aria-label="One person" class="chip">${opts([['', T('Everyone')], ...S.people.map(u => [u.id, nm(u)])], U.pw || '')}</select><button class="chip" data-a="sheetmore" data-v="sheetmore" aria-haspopup="listbox">${ic('more')}${T('More')}</button></div>`;
-  return shell(H`<div class="head"><h1>${esc(txt('menu.production'))}${runs() ? '' : ` <span class="tag q look">${T('To look at only')}</span>`}</h1><div class="seg">${VIEWS.map(([k, n, i]) => `<button data-a="view" data-v="${k}" aria-pressed="${k === U.view}">${ic(i)}${T(n)}</button>`).join('')}</div></div>
+  const chips = H`<div class="row fl"><button class="chip r" data-a="pq" data-v="late" aria-pressed="${U.pq === 'late'}">${T('Late')} <b>${nf(late)}</b></button><button class="chip" data-a="pq" data-v="tick" aria-pressed="${U.pq === 'tick'}">${T('Waiting for approval')} <b>${nf(wait)}</b></button>${onlyMine() ? '' : `<select data-pw aria-label="${T('One person')}" class="chip">${opts([['', T('Everyone')], ...S.people.map(u => [u.id, nm(u)])], U.pw || '')}</select>`}<button class="chip" data-a="sheetmore" data-v="sheetmore" aria-haspopup="listbox">${ic('more')}${T('More')}</button></div>`;
+  return shell(H`<div class="head"><h1>${esc(txt('menu.production'))}${runs() ? '' : ` <span class="tag q look">${T('To look at only')}</span>`}</h1>${runs() ? '' : `<div class="seg who2" role="group">${[['mine', 'My works'], ['all', 'Everybody’s']].map(([k, w]) => `<button data-a="scope" data-v="${k}" aria-pressed="${(k === 'mine') === onlyMine()}">${T(w)}</button>`).join('')}</div>`}<div class="seg">${VIEWS.map(([k, n, i]) => `<button data-a="view" data-v="${k}" aria-pressed="${k === U.view}">${ic(i)}${T(n)}</button>`).join('')}</div></div>
 <div class="pwrap"><div class="pbar stick">${nav}<div class="row nw g6"><button class="chip" data-a="daypick" aria-haspopup="dialog" aria-label="Choose a day">${ic('cal')}${T('Choose a day')}</button><button class="chip" data-a="today">Today</button></div>${chips}${ed ? H`<button class="b p" data-a="newrow">${ic('plus')}New work</button>` : ''}</div>
 <div class="pbar two2">${U.view === 'cal' ? '' : `<div class="tabs2" role="group">${TABS.map(([k, w]) => `<button data-a="ptab" data-v="${k}" aria-pressed="${(U.pt || '') === k}" class="t-${k}">${T(w)}<b>${nf(k ? n(k) : all.length)}</b></button>`).join('')}</div>`}${U.view !== 'cal' && ym !== 'all' ? H`<button class="swi" role="switch" aria-checked="${U.carry}" data-a="carry"><i></i>Include unfinished from past months</button>` : ''}<label class="find"><span class="vh">Search</span><input id="p-q" type="search" placeholder="Search a work or a name" autocomplete="off"></label></div>
-${U.view === 'cal' ? calendar() : l.length ? {sheet, board}[U.view](l) : empty(S.prods.length ? T('No work here.') : S.loaded.production || S.loaded.pub ? T('No productions yet.') : T('Opening…')) + (U.view === 'sheet' ? newRow(ed) : '')}</div>`);
+${U.view === 'cal' ? calendar() : l.length ? {sheet, board}[U.view](l) : empty(onlyMine() && S.loaded.production && !sheetOf().length ? T('You are not on any production yet.') : S.prods.length ? T('No work here.') : S.loaded.production || S.loaded.pub ? T('No productions yet.') : T('Opening…')) + (U.view === 'sheet' ? newRow(ed) : '')}</div>`);
 };
 const monthsOf = () => { const now = today().slice(0, 7), l = new Set([U.pm && U.pm !== 'all' ? U.pm : now]); for (let i = 1; i > -14; i--) l.add(Core.addMonths(now, i)); S.prods.forEach(t => /^\d{4}-\d\d$/.test(startM(t)) && l.add(startM(t))); return [...l].sort().reverse().map(m => [m, Core.monthName(m)]); };
 

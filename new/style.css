@@ -577,3 +577,4 @@ footer .wrap{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px;padding
 .wko{display:flex;padding-inline:0;white-space:normal;text-align:start}
 .look{font-size:14px;vertical-align:middle;font-weight:400}
 .master td.c-people{padding-right:14px}
+.head:has(.who2){justify-content:flex-start}.head:has(.who2) .who2+.seg{margin-left:auto}@media(max-width:760px){.head:has(.who2) .who2+.seg{margin-left:0}}

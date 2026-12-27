@@ -1080,5 +1080,8 @@ const BN = {
   "First day": "প্রথম দিন",
   "Last day": "শেষ দিন",
   "The last day is before the first day": "শেষ দিন প্রথম দিনের আগে হয়ে গেছে",
-  "To look at only": "শুধু দেখার জন্য"
+  "To look at only": "শুধু দেখার জন্য",
+  "My works": "আমার",
+  "Everybody’s": "সবার",
+  "You are not on any production yet.": "আপনি এখনো কোনো প্রোডাকশনে নেই।"
 };

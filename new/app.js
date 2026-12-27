@@ -46,7 +46,7 @@ function render(enter) {
 }
 // The page is drawn again after every change. The sheet stays where the eye was: the row just touched, or else the
 // first one in sight, keeps its place even when rows above it come or go. Another month, tab or order begins at the top.
-const inView = () => [route().p, U.view, pYm(), U.pt || '', U.pq || '', U.pw || '', U.typed['p-q'] || '', U.sort?.k, U.sort?.down].join('|');
+const inView = () => [route().p, U.view, U.scope || '', pYm(), U.pt || '', U.pq || '', U.pw || '', U.typed['p-q'] || '', U.sort?.k, U.sort?.down].join('|');
 let seenAs = '', leftAt = null;
 function holdSheet(enter) {
   const box = $('.master'), cards = $('.mcards'), rows = [...document.querySelectorAll(':is(.master,.mcards) [data-k^="r"]')], was = seenAs, y = box ? box.scrollTop : scrollY;
@@ -129,6 +129,7 @@ Object.assign(A, {
   view: v => { U.view = v; keep('dm-view', v); }, pm: v => goMonth(Core.addMonths(pYm(), +v)), carry: () => { U.carry = !U.carry; keep('dm-carry', U.carry ? 'on' : 'off'); }, ptab: v => U.pt = v, pq: v => { const here = route().p === 'production'; U.pq = here && U.pq === v ? '' : v; if (U.pq) { U.pt = ''; U.carry = true; if (U.view === 'cal') U.view = 'sheet'; } return here ? 0 : 1; }, allcols: () => U.allcols = !U.allcols, sort: v => U.sort = U.sort?.k !== v ? {k: v} : U.sort.down ? null : {k: v, down: 1},
   pop: (v, e) => { openPop(e.target.closest('[data-a]')); return 1; }, tick: (v, e) => { tick(...v.split('|'), e); return 1; }, rate: v => { const [id, n] = v.split('|'), t = S.tasks.find(t => t.id === id); run(S.setCell(id, 'rating', +t.rating === +n ? 0 : +n), ''); return 1; }, xcheck: v => { const [id, k] = v.split('|'); run(S.setCell(id, 'x:' + k, !S.tasks.find(t => t.id === id).extra?.[k]), ''); return 1; },
   newrow: async () => { const now = today(), ym = pYm(), date = ym === 'all' || ym === now.slice(0, 7) ? now : U.pday?.startsWith(ym) ? U.pday : ym + '-01', r = await run(S.newRows([{date}]), ''); if (!r) return 1; const id = r.r[0]; if (route().p !== 'production') return go('production'), 1; U.pt = U.pq = U.pw = ''; U.sort = null; delete U.typed['p-q']; if (innerWidth <= 760) { U.od.add('m' + id); } else U.view = 'sheet'; render(); const el = document.getElementById('c-' + id); bringRow(el?.closest('[data-k]')); el?.focus({preventScroll: true}); return 1; },
+  scope: v => { U.scope = v; U.pm = U.pt = U.pq = U.pw = ''; U.more = 0; },
   daypick: (v, e) => { dayPick(e.target.closest('[data-a]')); return 1; }, today: () => { toDay(today()); return 1; },
   sheetmore: (v, e) => { showList(e.target.closest('[data-a]'), {title: T('More'), on: [], items: [...(U.view === 'sheet' ? [{v: 'allcols', n: T(U.allcols ? 'Hide the extra columns' : 'Show the hidden columns'), h: ic('sheet')}] : []), ...(seesMade() ? [{v: 'lec', n: T('Lectures and their clips'), h: ic('link')}] : []), ...(S.can('export') || maySheet() ? [{v: 'sheetbook', n: 'Excel', h: ic('save')}, {v: 'print', n: 'PDF', h: ic('save')}] : [])], act: k => { if (k === 'lec') return go('lectures' + (pYm() === 'all' ? '' : '-' + pYm())); if (A[k]() !== 1) render(); }}); return 1; },
   rowmenu: (v, e) => { const t = S.tasks.find(t => t.id === v), nx = Core.nextTitle(Core.cleanTitle(t.title)); showList(e.target.closest('[data-a]'), {title: ttlOf(t), on: [], items: [...(route().p === 'project' ? [] : [{v: 'open', n: T('Open its page'), h: ic('next')}]), {v: 'same', n: T('Next part, same people'), s: nx, h: ic('copy')}, {v: 'next', n: T('Next part, no names'), s: nx, h: ic('plus')}, {v: 'del', n: T('Delete'), h: ic('del')}], act: async k => { if (k === 'open') return go('project-' + v); if (k === 'del') return bin('tasks', t, ttlOf(t), route().p === 'project' ? 'production' : ''); const r = await run(S.nextPart(v, k === 'same'), T('The next part is on the sheet'), id => S.bin('tasks', {id}, nx)); if (r && route().p === 'project') go('project-' + r.r); }}); return 1; },
@@ -302,7 +303,9 @@ document.addEventListener('pointerdown', e => { if (list && !e.target.closest('#
 
 let where = location.hash;
 function arrive() {
-  const {p, id} = route(), from = where; closeList(); if (from !== location.hash) U.from = from; if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.dy = null; U.hist = null; U.play = U.big = U.why = U.pe = U.me = ''; U.allnotes = 0; where = location.hash; }
+  const {p, id} = route(), from = where; closeList(); if (from !== location.hash) U.from = from;
+  if (p === 'production' && S.isIn && !runs() && !/^#(project-|production)/.test(from)) { U.scope = inside ? 'mine' : 'all'; U.pm = ''; } // from the own menu the own works, from the public pages everybody's
+  if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.dy = null; U.hist = null; U.play = U.big = U.why = U.pe = U.me = ''; U.allnotes = 0; where = location.hash; }
   U.d = fresh(p === 'add' && Core.isDate(id) && id <= today() ? id : today()); if (p === 'edit') U.e = {}; U.sel = []; U.more = 0; U.pick = ''; U.paste = 0;
   if (p === 'notices' && S.isIn) { keep('dm-due', dueKey()); U.fresh = new Set(S.notices.filter(n => !n.seen).map(n => n.id)); S.readNotices().catch(() => {}); }
   if (p !== 'home') Sound.quiet(); if (!['home', 'works', 'team', 'login', 'signup', 'forgot', 'video'].includes(p)) U.live = 0;
