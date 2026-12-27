@@ -1069,6 +1069,7 @@ const BN = {
   "Nothing added": "কিছু তোলা হয়নি",
   "I am off today": "আজ আমার ছুটি",
   "I was off on this day": "এই দিন ছুটি ছিল",
+  "Visitors see it too, in the calendar on your page.": "আপনার পেজের ক্যালেন্ডারে বাইরের সবাইও এটা দেখবে।",
   "Not a day off": "এই দিন ছুটি ছিল না",
   "Off every week: {0}": "প্রতি সপ্তাহে ছুটি: {0}",
   "Do you have a weekly day off?": "প্রতি সপ্তাহে বাড়তি ছুটি আছে?",

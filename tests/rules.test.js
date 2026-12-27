@@ -70,12 +70,12 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       await no(getDocs(collection(out, 'daily'))); await no(getDocs(collection(nw, 'daily')));
       await no(deleteDoc(doc(ali, 'daily/d1'))); await no(deleteDoc(doc(bel, 'daily/mine'))); await yes(deleteDoc(doc(ali, 'daily/mine'))); await yes(deleteDoc(doc(dir, 'daily/d1')));
     });
-    if (final) await t.test('days off: written by the person, read also by those who look after the members', async () => {
+    if (final) await t.test('days off: written by the person only, read by everybody', async () => {
       const x = {days: {'2026-12-24': true}, weekly: []}, L = 'leave/ali';
       await yes(getDoc(doc(ali, L))); await yes(setDoc(doc(ali, L), x)); await yes(updateDoc(doc(ali, L), {'days.2026-12-23': true, weekly: [{d: 6, from: '', to: ''}]})); await yes(updateDoc(doc(ali, L), {'days.2026-12-23': deleteField()}));
       for (const y of [{...x, more: 1}, {days: 'x', weekly: []}, {days: {}}]) await no(setDoc(doc(ali, L), y));
-      for (const u of [dir, boss]) { await yes(getDocs(collection(u, 'leave'))); await no(setDoc(doc(u, L), x)); }
-      for (const u of [bel, as('pro'), nw, out]) { await no(getDoc(doc(u, L))); await no(getDocs(collection(u, 'leave'))); await no(setDoc(doc(u, L), x)); } await no(setDoc(doc(nw, 'leave/new'), x)); await no(deleteDoc(doc(ali, L)));
+      for (const u of [dir, boss, bel, as('pro'), nw, out]) { await yes(getDocs(collection(u, 'leave'))); await no(setDoc(doc(u, L), x)); }
+      await no(setDoc(doc(nw, 'leave/new'), x)); await no(deleteDoc(doc(ali, L)));
     });
     if (final) await t.test('the public copy of the settings can only repeat the settings', async () => {
       const con = as('con'), P = 'config/public';
