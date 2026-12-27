@@ -1,4 +1,4 @@
-// Today and tomorrow: one sheet of the whole team. A work of the site comes by itself on its own date; work for a day is given with a time
+// Today and tomorrow: one sheet of the whole team for the Media Director and the super admin, only the own part for everybody else. A work of the site comes by itself on its own date; work for a day is given with a time
 // and a comment. What is not finished from before today is kept apart, folded, with its date; one press brings it into today.
 const clockNow = () => new Date().toTimeString().slice(0, 5), tomorrow = () => Core.addDays(today(), 1);
 const dayOf = uid => Core.dayOf(S.daily, S.rows, uid, today()), dayLate = x => Core.dayLate(x, today(), clockNow());
@@ -33,26 +33,27 @@ function dayForm() {
 }
 const dayAdd = (uid, t) => U.dy && !U.dy.id && U.dy.uid === uid ? '' : `<button class="b x dya" data-a="dynew" data-v="${uid}">${ic('plus')}${t}</button>`;
 
+const dayWho = () => S.giver() ? S.people : S.people.filter(u => u.id === S.me.id);
 V.daily = () => {
-  const give = S.giver(), row = u => {
+  const give = S.giver(), people = dayWho(), row = u => {
     const o = dayOf(u.id), may = give || u.id === S.me.id, n = Core.sum(S.rows.filter(r => r.uid === u.id && r.done && r.date === today()));
     return H`<section class="dyrow ${u.id === S.me.id ? 'me' : ''}"><a class="dyw" href="#${mURL(u.id)}">${av(u.id)}<span><b>${esc(nm(u))}</b><small>${esc(Core.show(u.designation))}</small></span></a>
 <div class="dyt"><h3>Today</h3><ul>${o.now.map(dayNow).join('')}${o.run.map(dayRun).join('')}</ul>${o.now.length + o.run.length ? '' : `<p class="m">${T('Nothing for today yet')}</p>`}${n ? `<small class="dyok">${T('Finished today: {0}', nf(n))}</small>` : ''}</div>
 <div class="dym"><h3>Tomorrow</h3><ul>${o.next.map(dayNext).join('')}${o.soon.map(daySoon).join('')}</ul>${o.next.length + o.soon.length || may ? '' : `<p class="m">${T('Nothing given yet')}</p>`}${may ? dayAdd(u.id, T('Add')) : ''}</div>${may && U.dy && !U.dy.id && U.dy.uid === u.id ? dayForm() : ''}${dayOlds(u.id, o.old)}</section>`;
-  }, have = S.people.filter(u => dayOf(u.id).old.length), all = have.length > 0 && have.every(u => U.dyo?.has(u.id));
-  return H`<div class="head"><div><h1>Today and tomorrow</h1><p class="m">${Core.weekday(today())}, ${Core.day(today())}</p></div><div class="row noprint">${have.length ? `<button class="b" data-a="dyolds" aria-pressed="${all}">${T('Earlier pending work')} <b>${nf(have.reduce((n, u) => n + dayOf(u.id).old.length, 0))}</b></button>` : ''}<button class="b" data-a="dycopy">${ic('copy')}${T('Copy for WhatsApp')}</button></div></div>
-<div class="dysheet"><div class="dyh" aria-hidden="true"><span>Name</span><span>${T('Today, {0}', Core.day(today()))}</span><span>${T('Tomorrow, {0}', Core.day(tomorrow()))}</span><span>Needed at</span><span>Comment</span></div>${S.people.map(row).join('')}</div>`;
+  }, have = people.filter(u => dayOf(u.id).old.length), all = have.length > 0 && have.every(u => U.dyo?.has(u.id));
+  return H`<div class="head"><div><h1>Today and tomorrow</h1><p class="m">${Core.weekday(today())}, ${Core.day(today())}</p></div><div class="row noprint">${give && have.length ? `<button class="b" data-a="dyolds" aria-pressed="${all}">${T('Earlier pending work')} <b>${nf(have.reduce((n, u) => n + dayOf(u.id).old.length, 0))}</b></button>` : ''}<button class="b" data-a="dycopy">${ic('copy')}${T('Copy for WhatsApp')}</button></div></div>
+<div class="dysheet"><div class="dyh" aria-hidden="true"><span>Name</span><span>${T('Today, {0}', Core.day(today()))}</span><span>${T('Tomorrow, {0}', Core.day(tomorrow()))}</span><span>Needed at</span><span>Comment</span></div>${people.map(row).join('')}</div>`;
 };
 // On My Work: only one's own part.
 function dayCard() {
   const me = S.me.id, o = dayOf(me), old = o.old.filter(x => x.day); // the works of the site have their own list on this page
-  return H`<section class="panel dycard"><div class="row sp"><h2>Today and tomorrow</h2><a class="b x" href="#daily">See the whole team</a></div>${o.now.length ? H`<h3>Today</h3><ul>${o.now.map(dayNow).join('')}</ul>` : ''}${o.next.length + o.soon.length ? H`<h3>Tomorrow</h3><ul>${o.next.map(dayNext).join('')}${o.soon.map(daySoon).join('')}</ul>` : ''}${o.now.length + o.next.length + o.soon.length ? '' : `<p class="m">${T('Nothing given yet')}</p>`}${dayOlds(me, old)}${dayAdd(me, T('Add'))}${U.dy && !U.dy.id && U.dy.uid === me ? dayForm() : ''}</section>`;
+  return H`<section class="panel dycard"><div class="row sp"><h2>Today and tomorrow</h2><a class="b x" href="#daily">${S.giver() ? T('See the whole team') : T('See all')}</a></div>${o.now.length ? H`<h3>Today</h3><ul>${o.now.map(dayNow).join('')}</ul>` : ''}${o.next.length + o.soon.length ? H`<h3>Tomorrow</h3><ul>${o.next.map(dayNext).join('')}${o.soon.map(daySoon).join('')}</ul>` : ''}${o.now.length + o.next.length + o.soon.length ? '' : `<p class="m">${T('Nothing given yet')}</p>`}${dayOlds(me, old)}${dayAdd(me, T('Add'))}${U.dy && !U.dy.id && U.dy.uid === me ? dayForm() : ''}</section>`;
 }
 // The whole sheet as a message. Stars make a word bold in WhatsApp.
 function dayText() {
   const more = x => [dayWhen(x), x.note].filter(Boolean).join(', '), line = x => `- ${x.title}${more(x) ? ` (${more(x)})` : ''}`, site = r => `- ${r.title} (${[soonAt(r), T(SOON[r.why])].filter(Boolean).join(', ')})`;
   const one = u => { const o = dayOf(u.id), a = [...o.now.filter(x => !x.end).map(line), ...o.run.map(r => r.why === 'Starts' ? `- ${r.title}` : site(r))], b = [...o.next.filter(x => !x.end).map(line), ...o.soon.map(site)]; return a.length + b.length + o.old.length ? [`*${nm(u)}*`, ...(a.length ? [T('Today') + ':', ...a] : []), ...(b.length ? [T('Tomorrow') + ':', ...b] : []), ...(o.old.length ? [`${T('Earlier pending work')}: ${nf(o.old.length)}`] : [])].join('\n') : ''; };
-  return [`*${T('Today and tomorrow')}*\n${Core.weekday(today())}, ${Core.day(today())}`, ...S.people.map(one).filter(Boolean)].join('\n\n');
+  return [`*${T('Today and tomorrow')}*\n${Core.weekday(today())}, ${Core.day(today())}`, ...dayWho().map(one).filter(Boolean)].join('\n\n');
 }
 const dyClear = () => { for (const k of ['t', 'd', 'h', 'n']) delete U.typed['dy-' + k]; };
 const dyFocus = () => { render(); const t = $('#dy-t'); t?.scrollIntoView({block: 'nearest'}); t?.focus({preventScroll: true}); return 1; };
@@ -60,7 +61,7 @@ Object.assign(A, {
   dynew: v => { dyClear(); U.dy = {uid: v}; return dyFocus(); }, dyedit: v => { dyClear(); U.dy = {uid: S.daily.find(x => x.id === v).uid, id: v}; return dyFocus(); }, dyoff: () => { dyClear(); U.dy = null; },
   dyday: v => { U.typed['dy-d'] = v; }, dypick: v => { U.typed['dy-t'] = S.rows.find(r => r.id === v).title; },
   dyold: v => { const s = U.dyo ||= new Set(); s.delete(v) || s.add(v); },
-  dyolds: () => { const l = S.people.filter(u => dayOf(u.id).old.length).map(u => u.id); U.dyo = new Set(l.every(i => U.dyo?.has(i)) ? [] : l); },
+  dyolds: () => { const l = dayWho().filter(u => dayOf(u.id).old.length).map(u => u.id); U.dyo = new Set(l.every(i => U.dyo?.has(i)) ? [] : l); },
   // An earlier work comes into today: a given one is moved, one of the site is given for today.
   dynow: v => {
     const [uid, id] = v.split(' '), x = dayOf(uid).old.find(x => x.id === id); if (!x) return 1;

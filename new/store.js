@@ -30,8 +30,8 @@ const Store = (() => {
   S.user = id => S.users.find(u => u.id === id) || S.profiles.find(u => u.id === id);
   // Older months are not read in full after signing in; the kept totals are used until they are.
   S.month = ym => { let m = whole() ? Core.stats(S.rows, ym) : S.stats[ym]; const kept = S.stats[ym]; if (whole() && kept?.total > m.total && ym < Core.addMonths(today().slice(0, 7), -2)) m = kept; return {total: 0, cats: {}, days: {}, members: {}, ...m}; };
-  // who gives work to others: those who arrange the production sheet or look after everybody's work
-  S.giver = () => S.can('prod') || S.can('others');
+  // who sees everybody's work of the day and gives it
+  S.giver = () => S.isSuper || (S.isIn && Core.DAY_ALL.includes(S.me?.role));
   // people who hold a permission through their role (used to know whom to tell)
   S.holders = p => S.users.filter(u => u.approved && u.role !== 'superadmin' && (S.settings.roles[u.role]?.can.includes(p) || S.settings.grants[p]?.includes(u.id))).map(u => u.id);
   const bosses = () => S.users.filter(u => u.role === 'superadmin').map(u => u.id);
