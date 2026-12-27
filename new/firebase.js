@@ -37,7 +37,8 @@ function open() {
     watch('teamPlans', F.query(col('teamPlans'), F.orderBy('month', 'desc'), F.limit(24)), l => S.teamPlans = Object.fromEntries(l.map(x => [x.id, x])));
     watch('gearFree', ref('gearFree', 'all'), d => S.gearFree = d || null);
     // given work that is still open, and what was finished today
-    watch('daily', F.query(col('daily'), F.where('done', 'in', ['', Core.iso(new Date()), Core.addDays(Core.iso(new Date()), 1)])), l => S.daily = l);
+    const from = Core.iso(new Date()); // a member may read only the own part
+    watch('daily', S.giver() ? F.query(col('daily'), F.where('done', 'in', ['', from, Core.addDays(from, 1)])) : F.query(col('daily'), F.where('uid', '==', S.me.id)), l => S.daily = l.filter(x => !x.done || x.done >= from));
     watch('board', ref('board', 'notice'), d => S.board = d || {});
     watch('meetings', col('meetings'), l => S.meetings = l.sort((a, b) => (b.date || '').localeCompare(a.date || '')));
     watch('notices', F.query(col('notices'), F.where('to', '==', S.me.id)), l => { S.notices = l.sort((a, b) => b.at.localeCompare(a.at)); tidy(); });
@@ -76,7 +77,7 @@ function tidy() {
 let mine;
 A.onAuthStateChanged(auth, user => {
   mine?.(); S.account = user && {email: user.email, name: user.displayName || '', photo: user.photoURL || '', google: user.providerData.some(p => p.providerId === 'google.com')};
-  if (!user) { S.auth = 'out'; S.me = null; S.users = []; S.tasks = []; S.plans = {}; S.teamPlans = {}; S.reports = {}; S.recs = []; S.gear = []; S.bookings = []; S.meetings = []; S.board = {}; S.gearFree = null; open(); return S.changed(); }
+  if (!user) { S.auth = 'out'; S.me = null; S.users = []; S.tasks = []; S.daily = []; S.plans = {}; S.teamPlans = {}; S.reports = {}; S.recs = []; S.gear = []; S.bookings = []; S.meetings = []; S.board = {}; S.gearFree = null; open(); return S.changed(); }
   let was;
   mine = F.onSnapshot(ref('users', user.uid), d => {
     if (!d.exists() && d.metadata.fromCache) return;
