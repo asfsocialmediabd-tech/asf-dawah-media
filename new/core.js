@@ -417,16 +417,20 @@ const Core = (() => {
   const dayRow = (x, rows) => x.ref ? rows.find(r => r.id === x.ref && r.uid === x.uid) : null;
   // the day it was finished: ticked here, or finished on the site itself
   const dayEnd = (x, rows, on) => { const r = dayRow(x, rows); return x.done || (r && (r.done || r.state === 'ready') ? r.date || on : ''); };
-  // One person's part: `now` is what was given for today and what is left from before, `next` what is given for later,
-  // `run` and `wait` the running and pending works of the site that are not given, `soon` those with a date on the next day
-  // (`why`: Shooting, Due or Starts), `open` all that can be picked. A production that begins later is not shown before its eve.
+  // One person's part. Today: `now` is what was given for today (or finished today), `run` the works of the site whose own date is
+  // today. Tomorrow and later: `next` is what was given, `soon` the works with a date on the next day. In both `why` is Shooting, Due
+  // or Starts. `old` is all that is unfinished from before today, newest first, each with `from`, the day it is waiting since; a given
+  // one has `day`, a work of the site has not. `open` is all that can be picked. A production that begins later waits for its eve.
   function dayOf(list, rows, uid, on) {
     const by = (a, b) => !!a.end - !!b.end || a.day.localeCompare(b.day) || (a.time || '99').localeCompare(b.time || '99') || (a.at || '').localeCompare(b.at || '');
-    const all = list.filter(x => x.uid === uid).map(x => { const r = dayRow(x, rows); return {...x, r, title: r?.title || x.title, end: dayEnd(x, rows, on)}; }).sort(by), now = all.filter(x => x.day <= on && (!x.end || x.end === on));
+    const all = list.filter(x => x.uid === uid).map(x => { const r = dayRow(x, rows); return {...x, r, title: r?.title || x.title, end: dayEnd(x, rows, on)}; }).sort(by), now = all.filter(x => x.end ? x.day <= on && x.end === on : x.day === on);
     const open = [...new Map(rows.filter(r => r.uid === uid && (r.state === 'run' || r.state === 'wait')).map(r => [r.id, r])).values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const next = all.filter(x => x.day > on && (!x.end || x.end === on)), eve = addDays(on, 1), has = (l, r) => l.some(x => x.ref === r.id), begun = r => !isDate(r.date) || r.date <= on;
-    const why = r => r.t?.shootingDate === eve && (!r.t.plan?.who || r.t.plan.who.includes(uid)) ? 'Shooting' : r.due === eve ? 'Due' : r.state === 'wait' && r.date === eve ? 'Starts' : '';
-    return {now, next, run: open.filter(r => r.state === 'run' && !has(now, r)), wait: open.filter(r => r.state === 'wait' && begun(r) && !has(now, r) && !has(next, r)), soon: open.filter(r => why(r) && !next.some(x => x.ref === r.id && x.day === eve)).map(r => ({...r, why: why(r)})), open};
+    const why = (r, d) => r.t?.shootingDate === d && (!r.t.plan?.who || r.t.plan.who.includes(uid)) ? 'Shooting' : r.due === d ? 'Due' : r.date === d && (d === on || r.state === 'wait') ? 'Starts' : '';
+    const run = open.filter(r => why(r, on) && !has(now, r)).map(r => ({...r, why: why(r, on)})), first = (a, b) => isDate(a) && a < b ? a : b;
+    const left = all.filter(x => x.day < on && !x.end && !(x.ref && (has(now, {id: x.ref}) || run.some(r => r.id === x.ref)))).map(x => ({...x, from: first(x.r?.date, x.day)}));
+    const rest = open.filter(r => begun(r) && !has(now, r) && !has(left, r) && !run.some(x => x.id === r.id) && !(r.state === 'wait' && has(next, r))).map(r => ({...r, from: isDate(r.date) ? r.date : ''}));
+    return {now, next, run, old: [...left, ...rest].sort((a, b) => b.from.localeCompare(a.from)), soon: open.filter(r => why(r, eve) && !next.some(x => x.ref === r.id && x.day === eve)).map(r => ({...r, why: why(r, eve)})), open};
   }
   const dayLate = (x, on, clock) => !x.end && !x.done && (x.day < on || (x.day === on && !!x.time && x.time < clock));
   // "15:30" is "3:30 PM", or "বিকাল ৩:৩০"
