@@ -56,6 +56,16 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       const r = writeBatch(ali); r.set(doc(ali, 'tasks/a2'), own); r.delete(doc(ali, 'trash/a2')); await yes(r.commit());
       for (const q of [query(collection(ali, 'tasks'), where('month', '>=', '2026-10')), query(collection(ali, 'tasks'), where('isPipeline', '==', true)), query(collection(ali, 'tasks'), where('uid', '==', 'ali'))]) await yes(getDocs(q));
     });
+    if (final) await t.test('today and tomorrow: given by those who may, ticked by the person', async () => {
+      const pro = as('pro'), lead = as('lead'), x = {uid: 'ali', title: 'কাজ', ref: '', day: '2026-12-28', time: '16:00', note: '', done: '', by: 'dir', at: '1'}, put = (u, id, y) => setDoc(doc(u, 'daily/' + id), {...x, ...y});
+      await yes(put(dir, 'd1')); await yes(put(pro, 'd2', {by: 'pro'})); await yes(put(lead, 'd3', {by: 'lead'})); await yes(put(boss, 'd4', {by: 'boss'})); await yes(put(ali, 'mine', {by: 'ali', time: ''}));
+      await no(put(bel, 'n1', {by: 'bel'})); await no(put(ali, 'n2')); await no(put(dir, 'n3', {by: 'boss'})); await no(put(nw, 'n4', {uid: 'new', by: 'new'})); await no(put(out, 'n5'));
+      for (const y of [{title: ''}, {title: 'x'.repeat(301)}, {note: 'x'.repeat(501)}, {day: 'soon'}, {time: '4pm'}, {done: true}, {more: 1}]) await no(put(dir, 'n6', y));
+      await yes(updateDoc(doc(ali, 'daily/d1'), {done: '2026-12-28'})); await yes(updateDoc(doc(ali, 'daily/d1'), {done: ''})); await no(updateDoc(doc(ali, 'daily/d1'), {time: '18:00'})); await no(updateDoc(doc(bel, 'daily/d1'), {done: '2026-12-28'}));
+      await yes(updateDoc(doc(ali, 'daily/mine'), {title: 'নতুন', time: '10:00'})); await no(updateDoc(doc(ali, 'daily/mine'), {uid: 'bel'})); await no(updateDoc(doc(dir, 'daily/d1'), {by: 'boss'})); await yes(updateDoc(doc(pro, 'daily/d1'), {note: 'আগে'}));
+      await yes(getDocs(query(collection(bel, 'daily'), where('done', 'in', ['', '2026-12-28'])))); await no(getDocs(collection(out, 'daily'))); await no(getDocs(collection(nw, 'daily')));
+      await no(deleteDoc(doc(ali, 'daily/d1'))); await no(deleteDoc(doc(bel, 'daily/mine'))); await yes(deleteDoc(doc(ali, 'daily/mine'))); await yes(deleteDoc(doc(dir, 'daily/d1')));
+    });
     if (final) await t.test('the public copy of the settings can only repeat the settings', async () => {
       const con = as('con'), P = 'config/public';
       await no(setDoc(doc(ali, P), {title: 'x'})); await no(setDoc(doc(con, P), {title: 'other'})); await no(setDoc(doc(con, P), {title: 'x', grants: {gear: ['bel']}})); await no(setDoc(doc(con, P), {title: 'x', notice: 'new'})); await yes(setDoc(doc(con, P), {title: 'x'}));

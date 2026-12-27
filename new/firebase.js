@@ -36,6 +36,8 @@ function open() {
     watch('plans', F.query(col('plans'), F.orderBy('month', 'desc'), F.limit(24)), l => S.plans = Object.fromEntries(l.map(x => [x.id, x])));
     watch('teamPlans', F.query(col('teamPlans'), F.orderBy('month', 'desc'), F.limit(24)), l => S.teamPlans = Object.fromEntries(l.map(x => [x.id, x])));
     watch('gearFree', ref('gearFree', 'all'), d => S.gearFree = d || null);
+    // given work that is still open, and what was finished today
+    watch('daily', F.query(col('daily'), F.where('done', 'in', ['', Core.iso(new Date()), Core.addDays(Core.iso(new Date()), 1)])), l => S.daily = l);
     watch('board', ref('board', 'notice'), d => S.board = d || {});
     watch('meetings', col('meetings'), l => S.meetings = l.sort((a, b) => (b.date || '').localeCompare(a.date || '')));
     watch('notices', F.query(col('notices'), F.where('to', '==', S.me.id)), l => { S.notices = l.sort((a, b) => b.at.localeCompare(a.at)); tidy(); });
@@ -150,7 +152,7 @@ S.io = {
     if (!S.isIn) { if (!S.pub[ym]) { const d = await F.getDoc(ref('publicWorks', ym)); S.pub[ym] = d.data() || {month: ym, rows: [], sheet: []}; S.changed(); } return; }
     if (parts['m' + ym] || ym >= Core.addMonths(thisMonth(), -2)) return; tasks('m' + ym)([]); const s = await F.getDocs(F.query(col('tasks'), F.where('month', '==', ym))); tasks('m' + ym)(s.docs.map(d => ({...d.data(), id: d.id}))); S.changed(); },
   loadAll: async () => { if (S.isIn || S.pubAll) return; S.pubAll = true; (await F.getDocs(F.query(col('publicWorks'), F.orderBy('month', 'desc'), F.limit(24)))).forEach(d => S.pub[d.id] = {...d.data(), id: d.id}); S.changed(); },
-  backup: async () => { const out = {}; for (const n of ['users', 'tasks', 'config', 'meetings', 'portfolio', 'memberPortfolio', 'trash', 'activity', 'plans', 'teamPlans', 'sheetReports', 'board', 'gear', 'bookings', 'ideas', 'memberNotes', 'showFiles']) try { out[n] = (await F.getDocs(col(n))).docs.map(d => ({id: d.id, ...d.data()})); } catch (e) { if (['users', 'tasks', 'config'].includes(n)) throw e; } /* a part this person may not read is left out */ return out; },
+  backup: async () => { const out = {}; for (const n of ['users', 'tasks', 'config', 'meetings', 'portfolio', 'memberPortfolio', 'trash', 'activity', 'plans', 'teamPlans', 'sheetReports', 'daily', 'board', 'gear', 'bookings', 'ideas', 'memberNotes', 'showFiles']) try { out[n] = (await F.getDocs(col(n))).docs.map(d => ({id: d.id, ...d.data()})); } catch (e) { if (['users', 'tasks', 'config'].includes(n)) throw e; } /* a part this person may not read is left out */ return out; },
   login: (email, pass) => A.signInWithEmailAndPassword(auth, email, pass),
   google: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),
   forgot: email => A.sendPasswordResetEmail(auth, email),
