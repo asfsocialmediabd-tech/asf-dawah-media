@@ -198,7 +198,7 @@ const Store = (() => {
     // ---- portfolio, people, site
     async addShow(uid, x, big) { const id = await io().create('memberPortfolio', {uid, image: null, link: '', ...x, createdAt: now()}); if (big) await io().create('showFiles', {uid, src: big}, id); return id; },
     editShow: (id, up) => io().update('memberPortfolio', id, up),
-    addSiteWork: w => io().create('portfolio', {...w, month: today().slice(0, 7), createdAt: now()}).then(() => note('Added to Our Work: {0}', [w.title])),
+    addSiteWork: w => io().create('portfolio', {...w, month: today().slice(0, 7), createdAt: now()}).then(() => note('Added to Published Work: {0}', [w.title])),
     editSiteWork: (id, up) => io().update('portfolio', id, up),
     saveProfile(uid, up) { const u = S.user(uid); if (up.name && u.name && up.name !== u.name) up.aliases = [...new Set([...(u.aliases || []), u.name])]; return io().update('users', uid, up); },
     setMember: (uid, up, k) => { note(k, [name(uid)]); return io().update('users', uid, up); },
