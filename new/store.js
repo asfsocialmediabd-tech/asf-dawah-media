@@ -2,11 +2,11 @@
 const Store = (() => {
   const S = {
     auth: 'wait',        // wait, out, new (signed in, no profile yet), pending (waiting for approval), in
-    me: null, account: null, users: [], tasks: [], raw: {}, works: [], shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, teamPlans: {}, reports: {}, daily: [], leave: {}, recs: [], meetings: [], board: {}, loaded: {}, io: null
+    me: null, account: null, users: [], tasks: [], raw: {}, picks: [], tube: null, shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, teamPlans: {}, reports: {}, daily: [], leave: {}, recs: [], meetings: [], board: {}, loaded: {}, io: null
   };
   let queued = false; const subs = [];
   S.on = f => subs.push(f);
-  S.changed = () => { S.cache = S.sheet = S.slugMap = S.madeOf = S.openOf = S.dupOf = null; if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f()); }); } };
+  S.changed = () => { S.cache = S.sheet = S.slugMap = S.madeOf = S.openOf = S.dupOf = S.workOf = null; if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f()); }); } };
   // Visitors see a small public copy; signed-in people see the work itself. The sample has everything in memory.
   const whole = () => S.isIn || CONFIG.demo;
   Object.defineProperties(S, {
@@ -21,6 +21,8 @@ const Store = (() => {
     prods: {get: () => (S.sheet ||= whole() ? S.tasks.filter(t => t.isPipeline) : [...new Map(Object.values(S.pub).flatMap(m => m.sheet || []).map(t => [t.id, {...t, isPipeline: true}])).values()])},
     rows: {get: () => (S.cache ||= whole() ? Core.credits(S.tasks, S.folk, S.settings.portfolioCategories) : Object.entries(S.pub).flatMap(([month, m]) => (m.rows || []).map((r, i) => ({...r, id: r.id || month + i, month, done: r.state === 'done', stage: Core.show(r.stage), t: {isPipeline: !!r.stage, publishLink: r.stage ? r.link : '', link: r.stage ? '' : r.link, from: r.from}}))))}
   });
+  Object.defineProperty(S, 'works', {get: () => (S.workOf ||= Core.published(S.picks, S.tube?.videos, S.settings.portfolioCategories))});
+  S.onTube = w => !!S.tube?.videos.some(v => v.id === Core.youtube(w.url));
   S.made = () => S.madeOf ||= Core.made(S.rows); // long videos with what was cut from them
   // A permission comes from the role, or is given to one person by name (the monthly plan, the equipment).
   // all that the team has not finished yet; visitors find it in the copy of this month
@@ -207,7 +209,8 @@ const Store = (() => {
     async addShow(uid, x, big) { const id = await io().create('memberPortfolio', {uid, image: null, link: '', ...x, createdAt: now()}); if (big) await io().create('showFiles', {uid, src: big}, id); return id; },
     editShow: (id, up) => io().update('memberPortfolio', id, up),
     addSiteWork: w => io().create('portfolio', {...w, month: today().slice(0, 7), createdAt: now()}).then(() => note('Added to Published Work: {0}', [w.title])),
-    editSiteWork: (id, up) => io().update('portfolio', id, up),
+    // a video that joined by itself gets a line of its own the first time somebody changes it
+    editSiteWork(id, up) { if (S.picks.some(p => p.id === id)) return io().update('portfolio', id, up); const {id: _, popular, ...w} = S.works.find(w => w.id === id); return io().create('portfolio', {...w, ...up}, id); },
     saveProfile(uid, up) { const u = S.user(uid); if (up.name && u.name && up.name !== u.name) up.aliases = [...new Set([...(u.aliases || []), u.name])]; return io().update('users', uid, up); },
     setMember: (uid, up, k) => { note(k, [name(uid)]); return io().update('users', uid, up); },
     async orderPeople(ids) { await Promise.all(ids.map((id, i) => S.user(id).sortOrder === i + 1 ? 0 : io().update('users', id, {sortOrder: i + 1}))); },
