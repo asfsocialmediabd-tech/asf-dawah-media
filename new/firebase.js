@@ -8,19 +8,58 @@ if (CONFIG.emulator) { A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', {dis
 
 const col = n => F.collection(db, n), ref = (n, id) => F.doc(db, n, id), clean = d => { const {id, ...x} = d; return x; };
 const thisMonth = () => Core.iso(new Date()).slice(0, 7);
-let subs = [], more = [], parts = {}, gates = '';
-const stop = () => { [...subs, ...more].forEach(f => f()); subs = []; more = []; parts = {}; gates = ''; S.loaded = {}; };
+let subs = [], more = [], parts = {}, gates = '', round = 0;
+const stop = () => { round++; [...subs, ...more].forEach(f => f()); subs = []; more = []; parts = {}; gates = ''; S.loaded = {}; };
 function watch(name, q, put, into = subs) {
   into.push(F.onSnapshot(q, {includeMetadataChanges: true}, snap => {
-    if (!snap.metadata.fromCache) S.loaded[name] = true;
+    if (!snap.metadata.fromCache) { S.loaded[name] = true; calm(false); }
     if (snap.docChanges && !snap.docChanges().length && S.loaded[name + 'Put']) { S.changed(); return; }
     S.loaded[name + 'Put'] = true;
     put(snap.docs ? snap.docs.map(d => ({...d.data(), id: d.id})) : snap.data()); S.changed();
-  }, err => { console.warn(name, err.code); S.loaded[name] = true; S.changed(); }));
+  }, err => { console.warn(name, err.code); S.loaded[name] = true; if (FULL.includes(err.code)) calm(true); S.changed(); }));
 }
-// Work arrives from three small questions instead of reading the whole database each time.
-const tasks = name => list => { parts[name] = new Map(list.map(t => [t.id, t])); merge(); };
-const merge = () => { const all = new Map(); Object.values(parts).forEach(m => m.forEach((t, id) => all.set(id, t))); S.tasks = [...all.values()]; };
+// When the database does not answer (the free plan has a limit for each day), a quiet line says so instead of an empty page.
+const FULL = ['resource-exhausted', 'unavailable'];
+function calm(on) {
+  let el = document.getElementById('slow'); if (!on) return el?.remove();
+  if (!el) { el = document.createElement('div'); el.id = 'slow'; el.setAttribute('role', 'status'); document.body.append(el); }
+  el.textContent = T('The information is not arriving right now. Please look again a little later.');
+}
+setInterval(() => { if (navigator.onLine && !document.hidden && !S.loaded.settings) calm(true); }, 12e3);
+
+// The production sheet is always live and holds every production. All other works come from what this browser kept, plus what changed since.
+// `new` holds those changes, so it goes last.
+const tasks = name => list => { parts[name] = new Map((name === 'production' ? list : list.filter(t => t.isPipeline !== true)).map(({touched, ...t}) => [t.id, t])); merge(); };
+const merge = () => { const all = new Map(), {new: fresh, ...rest} = parts; [...Object.values(rest), fresh].forEach(m => m?.forEach((t, id) => all.set(id, t))); S.tasks = [...all.values()]; };
+const rowsOf = s => s.docs.map(d => ({...d.data(), id: d.id})), nap = ms => new Promise(f => setTimeout(f, ms));
+const KEEP = 3 * 864e5; // after three days everything is read once more
+let check = async () => true; // false: something was missing here and has now been read again
+async function works() {
+  const now = round, on = () => now === round, me = S.me.id, from = Core.addMonths(thisMonth(), -2), key = 'dm-full-' + me;
+  // the last three months, each on its own, and one's own works of all time
+  const q = (...w) => F.query(col('tasks'), F.where(...w)), top = thisMonth(), asks = {recent: q('month', '>=', top), mine: q('uid', '==', me)}, has = {recent: t => (t.month || '') >= top, mine: t => t.uid === me};
+  for (const m of [from, Core.addMonths(top, -1)]) { asks['r' + m] = q('month', '==', m); has['r' + m] = t => t.month === m; }
+  const names = Object.keys(asks);
+  let since = 0, last = 0, again = 0, first = false, busy;
+  const read = async (get, ks = names) => { const l = (await Promise.all(ks.map(k => get(asks[k])))).map(rowsOf); if (!on()) return; ks.forEach((k, i) => tasks(k)(l[i])); since = Math.max(since, ...l.flat().map(t => t.touched?.toMillis?.() || 0)); S.changed(); };
+  const full = async () => { await read(F.getDocsFromServer); last = Date.now(); try { localStorage.setItem(key, from + last); } catch {} };
+  const ready = () => { if (on()) { S.loaded.recent = S.loaded.mine = true; S.changed(); } };
+  // The number of works is asked for (one read for each part). It differs when a work was deleted while this browser was away.
+  const odd = async () => { const c = await Promise.all(names.map(k => F.getCountFromServer(asks[k]))); return names.filter((k, i) => c[i].data().count !== S.tasks.filter(has[k]).length); };
+  check = () => busy ||= (async () => {
+    try { while (on() && !S.loaded.production) await nap(200); if (!on() || !(await odd()).length) return true; await nap(2500); const ks = on() ? await odd() : []; if (!ks.length || Date.now() - again < 6e5) return true;
+      again = Date.now(); await (first ? full() : read(F.getDocsFromServer, ks)); first = false; return false; } finally { busy = null; }
+  })();
+  let kept = ''; try { kept = localStorage.getItem(key) || ''; } catch {}
+  try { if (kept.slice(0, 7) !== from || Date.now() - kept.slice(7) > KEEP) await full(); else await read(F.getDocsFromCache); }
+  catch (e) { console.warn('works', e.code); if (FULL.includes(e.code) && navigator.onLine) calm(true); await read(F.getDocsFromCache).catch(() => {}); first = true; }
+  if (!on()) return; if (last) ready();
+  let live = !!last;
+  subs.push(F.onSnapshot(F.query(col('tasks'), F.where('touched', '>', F.Timestamp.fromMillis(Math.max(0, since - 6e4)))), {includeMetadataChanges: true}, s => {
+    const l = s.docChanges(); if (l.length) { l.forEach(c => { if (c.type === 'removed') Object.values(parts).forEach(m => m.delete(c.doc.id)); }); tasks('new')(rowsOf(s)); S.changed(); }
+    if (s.metadata.fromCache) live = false; else if (!live) { live = true; check().then(ready, e => { live = false; console.warn('works', e.code); }); }
+  }, e => { console.warn('works', e.code); if (FULL.includes(e.code)) calm(true); }));
+}
 
 function open() {
   stop();
@@ -31,9 +70,8 @@ function open() {
   watch('shows', col('memberPortfolio'), l => S.shows = l.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')));
   if (S.auth === 'in') {
     watch('users', col('users'), l => { S.users = l; S.me = l.find(u => u.id === S.me.id) || S.me; });
-    watch('recent', F.query(col('tasks'), F.where('month', '>=', Core.addMonths(thisMonth(), -2))), tasks('recent'));
     watch('production', F.query(col('tasks'), F.where('isPipeline', '==', true)), tasks('production'));
-    watch('mine', F.query(col('tasks'), F.where('uid', '==', S.me.id)), tasks('mine'));
+    works();
     watch('plans', F.query(col('plans'), F.orderBy('month', 'desc'), F.limit(24)), l => S.plans = Object.fromEntries(l.map(x => [x.id, x])));
     watch('teamPlans', F.query(col('teamPlans'), F.orderBy('month', 'desc'), F.limit(24)), l => S.teamPlans = Object.fromEntries(l.map(x => [x.id, x])));
     watch('gearFree', ref('gearFree', 'all'), d => S.gearFree = d || null);
@@ -126,6 +164,8 @@ async function share() {
       if (m < Core.addMonths(now, -2) && !rows.length && !sheet.length) continue;
       put('s' + m, 'publicStats', m, {month: m, v: SHAPE, ...Core.stats(S.rows, m)}); put('w' + m, 'publicWorks', m, {month: m, v: SHAPE, rows, sheet});
     }
+    // a copy is never made from works that somebody else has deleted meanwhile
+    if (n && !await check()) { seen = null; busy = false; return S.changed(); }
     if (n) await b.commit(); seen = sent;
   } catch (e) { console.warn('public copy', e.code || e); seen = null; }
   busy = false;
@@ -133,17 +173,20 @@ async function share() {
 const same = o => JSON.stringify(sort(o));
 const sort = o => o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map(k => [k, sort(o[k])])) : o;
 
+// `touched` is the server's time of the last change of a small work; the other browsers ask only for what is newer.
+const mark = () => ({touched: F.serverTimestamp()}), small = (n, x) => n === 'tasks' && x && x.isPipeline !== true;
 S.io = {
   DEL: F.deleteField(),
-  create: async (n, data, id) => { const r = id ? ref(n, id) : F.doc(col(n)); await settle(F.setDoc(r, data)); return r.id; },
-  createMany: async (n, list) => { const b = F.writeBatch(db), ids = list.map(d => { const r = F.doc(col(n)); b.set(r, d); return r.id; }); await settle(b.commit()); return ids; },
-  update: (n, id, up) => { if (n === 'tasks') for (const [k, m] of Object.entries(parts)) if (/^m\d/.test(k) && m.has(id)) m.set(id, apply(m.get(id), up)); /* months read once do not update by themselves */ return settle(F.updateDoc(ref(n, id), up)); },
+  create: async (n, data, id) => { const r = id ? ref(n, id) : F.doc(col(n)); await settle(F.setDoc(r, small(n, data) ? {...data, ...mark()} : data)); return r.id; },
+  createMany: async (n, list) => { const b = F.writeBatch(db), ids = list.map(d => { const r = F.doc(col(n)); b.set(r, small(n, d) ? {...d, ...mark()} : d); return r.id; }); await settle(b.commit()); return ids; },
+  update: (n, id, up) => { if (n === 'tasks') for (const [k, m] of Object.entries(parts)) if (/^m\d/.test(k) && m.has(id)) m.set(id, apply(m.get(id), up)); /* months read once do not update by themselves */ return settle(F.updateDoc(ref(n, id), small(n, S.tasks.find(t => t.id === id)) ? {...up, ...mark()} : up)); },
   move: async (n, id, title) => {
-    const d = await F.getDoc(ref(n, id)); if (!d.exists()) return;
+    let d = await F.getDoc(ref(n, id)); if (!d.exists()) return;
+    if (small(n, d.data())) { await settle(F.updateDoc(ref(n, id), mark())); d = await F.getDoc(ref(n, id)); } // open pages elsewhere then see it go; the bin takes it exactly as it stands
     const b = F.writeBatch(db); b.set(ref('trash', id), {col: n, title, data: d.data(), by: auth.currentUser.uid, at: new Date().toISOString()}); b.delete(ref(n, id));
     await settle(b.commit()); for (const m of Object.values(parts)) m.delete(id); merge(); S.changed();
   },
-  restore: async x => { const b = F.writeBatch(db); b.set(ref(x.col, x.id), x.data); b.delete(ref('trash', x.id)); await settle(b.commit()); },
+  restore: async x => { const b = F.writeBatch(db); b.set(ref(x.col, x.id), small(x.col, x.data) ? {...x.data, ...mark()} : x.data); b.delete(ref('trash', x.id)); await settle(b.commit()); },
   remove: (n, id) => settle(F.deleteDoc(ref(n, id))),
   history: async id => (await F.getDocs(F.query(col('activity'), F.where('ref', '==', id)))).docs.map(d => ({...d.data(), id: d.id})).sort((a, b) => b.at.localeCompare(a.at)),
   // one file for each nasheed; the first one of an earlier version is called just "nasheed"
@@ -152,7 +195,7 @@ S.io = {
   saveSettings: up => settle(F.setDoc(ref('config', 'siteSettings'), up, {merge: true})),
   loadMonth: async ym => {
     if (!S.isIn) { if (!S.pub[ym]) { const d = await F.getDoc(ref('publicWorks', ym)); S.pub[ym] = d.data() || {month: ym, rows: [], sheet: []}; S.changed(); } return; }
-    if (parts['m' + ym] || ym >= Core.addMonths(thisMonth(), -2)) return; tasks('m' + ym)([]); const s = await F.getDocs(F.query(col('tasks'), F.where('month', '==', ym))); tasks('m' + ym)(s.docs.map(d => ({...d.data(), id: d.id}))); S.changed(); },
+    if (parts['m' + ym] || ym >= Core.addMonths(thisMonth(), -2)) return; tasks('m' + ym)([]); const s = await F.getDocs(F.query(col('tasks'), F.where('month', '==', ym))); tasks('m' + ym)(rowsOf(s)); S.changed(); },
   loadAll: async () => { if (S.isIn || S.pubAll) return; S.pubAll = true; (await F.getDocs(F.query(col('publicWorks'), F.orderBy('month', 'desc'), F.limit(24)))).forEach(d => S.pub[d.id] = {...d.data(), id: d.id}); S.changed(); },
   backup: async () => { const out = {}; for (const n of ['users', 'tasks', 'config', 'meetings', 'portfolio', 'memberPortfolio', 'trash', 'activity', 'plans', 'teamPlans', 'sheetReports', 'daily', 'leave', 'board', 'gear', 'bookings', 'ideas', 'memberNotes', 'showFiles']) try { out[n] = (await F.getDocs(col(n))).docs.map(d => ({id: d.id, ...d.data()})); } catch (e) { if (['users', 'tasks', 'config'].includes(n)) throw e; } /* a part this person may not read is left out */ return out; },
   login: (email, pass) => A.signInWithEmailAndPassword(auth, email, pass),

@@ -1151,5 +1151,6 @@ const BN = {
   "Now in “Running”": "“চলছে”-তে রাখা হলো",
   "Now in “Pending”": "“পেন্ডিং”-এ রাখা হলো",
   "Drag a finished work here": "শেষ হলে কাজ এখানে টেনে আনুন",
-  "Production works are moved only by those who run production.": "প্রোডাকশনের কাজ শুধু প্রোডাকশনের দায়িত্বে যাঁরা আছেন, তাঁরা সরান।"
+  "Production works are moved only by those who run production.": "প্রোডাকশনের কাজ শুধু প্রোডাকশনের দায়িত্বে যাঁরা আছেন, তাঁরা সরান।",
+  "The information is not arriving right now. Please look again a little later.": "তথ্য এই মুহূর্তে আসছে না। একটু পরে আবার দেখুন।"
 };
