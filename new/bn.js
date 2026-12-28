@@ -1141,6 +1141,6 @@ const BN = {
   "Set to pending": "পেন্ডিং করুন",
   "Now in “Running”": "“চলছে”-তে রাখা হলো",
   "Now in “Pending”": "“পেন্ডিং”-এ রাখা হলো",
-  "Drag a finished work here, or press its round button. It is counted and goes to “Today” above.": "শেষ হলে কাজটা টেনে এখানে আনুন, অথবা গোল বোতামে চাপ দিন। কাজটা গোনা হবে আর উপরের “আজ” ঘরে চলে যাবে।",
+  "Drag a finished work here": "শেষ হলে কাজ এখানে টেনে আনুন",
   "Production works are moved only by those who run production.": "প্রোডাকশনের কাজ শুধু প্রোডাকশনের দায়িত্বে যাঁরা আছেন, তাঁরা সরান।"
 };
