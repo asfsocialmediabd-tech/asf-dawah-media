@@ -539,11 +539,12 @@ const Core = (() => {
     return cats.find(x => same(x) === same(c)) || 'অন্যান্য';
   };
   const tubeTitle = t => same(t).replace(/(^|\s)#[^\s#]+/g, '').split(/\s*\|+\s*/).filter(p => p && !/^((sh?aikh|sheikh) )?ahmadullah$|^as-sunnah foundation$/i.test(p.trim())).join(' | ').trim() || same(t);
+  // Shorts are upright, so they stand apart (`short`) from the wide videos, whatever category or star somebody gave them.
   function published(picks, tube, cats) {
     const by = new Map((tube || []).map(v => [v.id, v])), seen = new Set(), out = [];
     for (const p of picks) { const v = by.get(youtube(p.url)); if (v) seen.add(v.id); if (!p.hidden) out.push(v ? {...p, popular: p.star ? p.popular !== false : !!v.pop, createdAt: v.d, month: v.d.slice(0, 7)} : p); }
     for (const v of by.values()) if (!seen.has(v.id)) out.push({id: 'yt-' + v.id, title: tubeTitle(v.t), url: 'https://youtu.be/' + v.id, category: tubeCat(v, cats), popular: !!v.pop, createdAt: v.d, month: v.d.slice(0, 7)});
-    return out.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    return out.map(w => by.get(youtube(w.url))?.k === 'short' || /youtube\.com\/shorts\//i.test(w.url || '') || same(category(w.category, cats)) === same('শর্টস') ? {...w, short: true} : w).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
   return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, monthShort, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, doubled, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickOf, KPIS, kpiOf, report, parseLines, published, tubeCat, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};

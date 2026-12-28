@@ -210,7 +210,7 @@ const Store = (() => {
     editShow: (id, up) => io().update('memberPortfolio', id, up),
     addSiteWork: w => io().create('portfolio', {...w, month: today().slice(0, 7), createdAt: now()}).then(() => note('Added to Published Work: {0}', [w.title])),
     // a video that joined by itself gets a line of its own the first time somebody changes it
-    editSiteWork(id, up) { if (S.picks.some(p => p.id === id)) return io().update('portfolio', id, up); const {id: _, popular, ...w} = S.works.find(w => w.id === id); return io().create('portfolio', {...w, ...up}, id); },
+    editSiteWork(id, up) { if (S.picks.some(p => p.id === id)) return io().update('portfolio', id, up); const {id: _, popular, short, ...w} = S.works.find(w => w.id === id); return io().create('portfolio', {...w, ...up}, id); },
     saveProfile(uid, up) { const u = S.user(uid); if (up.name && u.name && up.name !== u.name) up.aliases = [...new Set([...(u.aliases || []), u.name])]; return io().update('users', uid, up); },
     setMember: (uid, up, k) => { note(k, [name(uid)]); return io().update('users', uid, up); },
     async orderPeople(ids) { await Promise.all(ids.map((id, i) => S.user(id).sortOrder === i + 1 ? 0 : io().update('users', id, {sortOrder: i + 1}))); },

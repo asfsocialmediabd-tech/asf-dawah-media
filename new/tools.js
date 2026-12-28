@@ -17,7 +17,7 @@ function monthSay(m, ym) {
 }
 // The best of the month with their real pictures: what was chosen for Published Work first, then published productions that can be watched.
 function bestOf(ym) {
-  const w = S.works.filter(x => (x.month || (x.createdAt || '').slice(0, 7)) === ym && Core.link(x.url)).sort((a, b) => (b.popular !== false) - (a.popular !== false)), seen = new Set(w.map(x => Core.youtube(x.url)));
+  const w = S.works.filter(x => !x.short && (x.month || (x.createdAt || '').slice(0, 7)) === ym && Core.link(x.url)).sort((a, b) => (b.popular !== false) - (a.popular !== false)), seen = new Set(w.map(x => Core.youtube(x.url)));
   const p = S.prods.filter(t => Core.phase(t) === 'published' && Core.month(t) === ym && Core.youtube(t.publishLink) && !seen.has(Core.youtube(t.publishLink)) && !quietC(catOf(t)));
   return [...w.map(x => ({h: 'video-' + x.id, t: x.title, c: Core.category(x.category, cats()), url: x.url})), ...p.map(t => ({h: 'project-' + t.id, t: ttlOf(t), c: catOf(t), url: t.publishLink}))].slice(0, 4);
 }

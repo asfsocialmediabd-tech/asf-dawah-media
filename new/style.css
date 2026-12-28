@@ -614,3 +614,5 @@ main:has(>.pwrap .master),main:has(.master){height:max(100dvh,470px);display:fle
 .qe>h2{margin:4px 6px 0;font-size:20px}.q1 textarea{background:var(--soft);border-radius:14px}.edb{flex:none;min-height:40px;padding:4px 14px;font-size:15px}
 .trow.fixing{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;background:var(--gb);border:0;border-radius:14px;padding:14px;margin-block:8px}.trow.fixing textarea.cell{width:100%;background:var(--card)}.fixing .row{gap:10px}
 #slow{position:fixed;left:50%;top:84px;translate:-50% 0;z-index:45;background:var(--card);color:var(--ink);border:1px solid var(--gold);border-radius:14px;padding:10px 18px;box-shadow:0 10px 30px #0003;width:max-content;max-width:calc(100vw - 24px);text-align:center}
+/* shorts: upright frames, in Published Work under their own choice and on their own page */
+.works.tall{grid-template-columns:repeat(auto-fill,minmax(min(190px,45%),1fr));gap:26px 18px}.works.tall .pic{aspect-ratio:9/16}.works.tall h3,.works.tall>a:nth-child(1) h3{font-size:16px}.cine .pic.up9{aspect-ratio:9/16;width:min(100%,400px,calc(74vh*9/16));margin-inline:auto}
