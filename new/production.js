@@ -209,10 +209,15 @@ function dragMove(x, y) {
   drag.g.style.transform = `translate(${x - drag.dx}px,${y - drag.dy}px) rotate(${Math.max(-5, Math.min(5, (x - drag.x) / 40))}deg)`;
   const col = document.elementFromPoint(x, y)?.closest('[data-col]'); if (col !== drag.col) { drag.col?.classList.remove('over'); col?.classList.add('over'); drag.col = col; }
   const kb = $('[data-board]'), r = kb?.getBoundingClientRect(); if (r) kb.scrollLeft += x > r.right - 60 ? 14 : x < r.left + 60 ? -14 : 0;
-  if (drag.card.dataset.mine) scrollBy(0, y > innerHeight - 70 ? 14 : y < 110 ? -14 : 0);
+  drag.at = [x, y]; if (drag.card.dataset.mine && !drag.roll) drag.roll = setInterval(rollOn, 16);
+}
+// Held near the top or bottom edge, the page keeps rolling, so a place out of sight can be reached.
+function rollOn() {
+  const [x, y] = drag.at, by = y > innerHeight - 90 ? 11 : y < 74 ? -11 : 0, was = scrollY; if (!by) return;
+  scrollBy({top: by, behavior: 'instant'}); if (scrollY !== was) dragMove(x, y);
 }
 function dragEnd(drop, e) {
-  if (!drag) return; clearTimeout(drag.t); const {on, g, card, col} = drag; drag = null; if (!on) return;
+  if (!drag) return; clearTimeout(drag.t); clearInterval(drag.roll); const {on, g, card, col} = drag; drag = null; if (!on) return;
   document.body.classList.remove('dragging'); document.querySelectorAll('.can,.over').forEach(n => n.classList.remove('can', 'over')); card.classList.remove('lift'); g.remove();
   const eat = x => { x.preventDefault(); x.stopPropagation(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 60);
   if (drop && col && card.dataset.mine) moveOwn(card.dataset.mine, col.dataset.col, e);
