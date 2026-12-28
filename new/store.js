@@ -75,6 +75,8 @@ const Store = (() => {
     editWork: (id, w) => io().update('tasks', id, {title: w.title, date: w.date, month: w.date.slice(0, 7), category: w.cat, productionType: w.cat, platform: w.platform, status: w.status, quantity: w.qty, link: w.link || '', ...(w.from === undefined ? {} : {from: w.from}), ...(w.start === undefined ? {} : {start: w.start, loose: false})}),
     // Finishing a work keeps the day it began. `loose`: it was silent for a time, so not every day in between counts as worked.
     setWork(id, done) { const t = find(id), from = t?.start || t?.date || '', r = {state: 'run', start: from}; return io().update('tasks', id, done ? {status: 'Completed', date: today(), month: today().slice(0, 7), ...(from && from < today() ? {start: from, loose: Core.silent(r, S.still(id), today()) || Core.spans(r, S.still(id), today()).length > 1} : {})} : {status: 'Ongoing'}); },
+    // Puts an own work among the running or the pending ones. It begins on the day it is started, not on the day it was written down.
+    putWork(id, to) { const t = find(id); return io().update('tasks', id, to === 'wait' ? {status: 'Pending', ...(!t.start && Core.isDate(t.date) && t.status !== 'Pending' ? {start: t.date} : {})} : {status: 'Ongoing', ...(t.start ? {} : {start: today()})}); },
     // what brings a finished own work back to how it was
     wasWork: t => ({status: t.status, date: t.date, month: t.month, start: t.start || '', loose: !!t.loose}),
     still: (id, uid = S.me.id) => S.leave[uid]?.going?.[id] || [],
