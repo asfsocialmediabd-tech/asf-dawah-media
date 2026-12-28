@@ -1,8 +1,9 @@
 // Keeps every video the two YouTube channels have published since SINCE, for the page "Published Work" of the site.
+// The series Lost Sunnah is kept whole, from its first episode, by its playlist; its name is added to a title that lacks it.
 // Written to the file given on the command line; what was found before stays, only views and titles are renewed.
 import {readFile, writeFile} from 'node:fs/promises';
 const CHANNELS = [['a', 'UCuxth2BimHUigZ344JhcFPw'], ['f', 'UCt0CuBEsH6mAjSUaH2jCCow']], LISTS = [['long', 'UULF'], ['short', 'UUSH'], ['live', 'UULV']];
-const SINCE = '2026-11-28', KEEP = 1500, POPULAR = 1.5, file = process.argv[2];
+const SINCE = '2026-11-28', KEEP = 1500, SERIES = 'PLLiucWRP0jd4', NAME = 'হারিয়ে যাওয়া সুন্নাহ', POPULAR = 1.5, file = process.argv[2];
 const get = async url => {
   for (let i = 0; ; i++) try {
     const r = await fetch(url, {headers: {'accept-language': 'en', cookie: 'SOCS=CAI', 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'}, signal: AbortSignal.timeout(20000)});
@@ -28,16 +29,20 @@ const title = async id => { try { return JSON.parse(await get(`https://www.youtu
 const dayOf = async id => { const d = (await get(`https://www.youtube.com/watch?v=${id}&hl=en`)).match(/"dateText":\{"simpleText":"[^"]*?([A-Z][a-z]{2} \d{1,2}, \d{4})"/)?.[1]; return d ? new Date(d + ' UTC').toISOString().slice(0, 10) : ''; };
 const middle = l => { const s = l.filter(n => n >= 0 && n !== null).sort((a, b) => a - b); return s.length ? s[s.length >> 1] : 0; };
 
+const same = s => s.normalize('NFC'), named = t => same(t).includes(same(NAME)) ? t : `${t} | ${NAME}`;
+const series = await page(SERIES), ours = new Set(series.map(v => v.id)); console.log('series', series.length);
+
 const old = JSON.parse(await readFile(file, 'utf8').catch(() => '{"videos":[]}')), all = new Map(old.videos.map(v => [v.id, v]));
 for (const [ch, uc] of CHANNELS) for (const [kind, p] of LISTS) {
-  const list = p + uc.slice(2), [f, g] = [await feed(list), await page(list)], ids = [...new Set([...f, ...g].map(v => v.id))]; let added = 0, before = 0;
+  const list = p + uc.slice(2), f = await feed(list), g = await page(list), ids = [...new Set([...f, ...g, ...(ch === 'a' && kind === 'long' ? series : [])].map(v => v.id))]; let added = 0, before = 0;
   for (const id of ids) {
-    const x = f.find(v => v.id === id), y = g.find(v => v.id === id), was = all.get(id), views = x?.views >= 0 ? x.views : y?.views ?? was?.views ?? 0;
-    if (was) { was.views = Math.max(views, was.views); if (x?.t) was.t = x.t; continue; }
-    if (before > 2) continue; // the lists run from new to old
-    const d = x?.at ? day(x.at) : await dayOf(id); if (!d) { console.log('no day', id); before++; continue; } if (d < SINCE) { before++; continue; }
+    const x = f.find(v => v.id === id), y = g.find(v => v.id === id) || series.find(v => v.id === id), whole = ours.has(id), title1 = t => whole ? named(t) : t, was = all.get(id), views = x?.views >= 0 ? x.views : y?.views ?? was?.views ?? 0;
+    if (was) { was.views = Math.max(views, was.views); was.t = title1(x?.t || was.t); continue; }
+    if (before > 2 && !whole) continue; // the lists run from new to old
+    const d = x?.at ? day(x.at) : await dayOf(id); if (!d) { console.log('no day', id); before++; continue; } if (d < SINCE && !whole) { before++; continue; }
     const t = x?.t || await title(id); if (!t) { console.log('no title', id); continue; }
-    all.set(id, {id, t, d, ch, k: kind, views}); added++;
+    if ([...all.values()].some(v => v.ch !== ch && v.k === kind && same(v.t) === same(t))) continue; // the same video on the other channel shows once
+    all.set(id, {id, t: title1(t), d, ch, k: kind, views}); added++;
   }
   // Popular: clearly more than is usual for this channel and this kind of video, judged by its newest 100.
   const usual = middle((g.length ? g : f).map(v => v.views));
