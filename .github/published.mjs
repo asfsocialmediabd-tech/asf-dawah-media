@@ -1,8 +1,8 @@
-// Keeps every video the two YouTube channels have published since SINCE, for the page "Published Work" of the site.
+// Keeps every video Shaikh Ahmadullah's YouTube channel has published since SINCE, for the page "Published Work" of the site.
 // The series Lost Sunnah is kept whole, from its first episode, by its playlist; its name is added to a title that lacks it.
 // Written to the file given on the command line; what was found before stays, only views and titles are renewed.
 import {readFile, writeFile} from 'node:fs/promises';
-const CHANNELS = [['a', 'UCuxth2BimHUigZ344JhcFPw'], ['f', 'UCt0CuBEsH6mAjSUaH2jCCow']], LISTS = [['long', 'UULF'], ['short', 'UUSH'], ['live', 'UULV']];
+const CHANNELS = [['a', 'UCuxth2BimHUigZ344JhcFPw']], LISTS = [['long', 'UULF'], ['short', 'UUSH'], ['live', 'UULV']];
 const SINCE = '2026-11-28', KEEP = 1500, SERIES = 'PLLiucWRP0jd4', NAME = 'হারিয়ে যাওয়া সুন্নাহ', POPULAR = 1.5, file = process.argv[2];
 const get = async url => {
   for (let i = 0; ; i++) try {
@@ -32,7 +32,7 @@ const middle = l => { const s = l.filter(n => n >= 0 && n !== null).sort((a, b) 
 const same = s => s.normalize('NFC'), named = t => same(t).includes(same(NAME)) ? t : `${t} | ${NAME}`;
 const series = await page(SERIES), ours = new Set(series.map(v => v.id)); console.log('series', series.length);
 
-const old = JSON.parse(await readFile(file, 'utf8').catch(() => '{"videos":[]}')), all = new Map(old.videos.map(v => [v.id, v]));
+const old = JSON.parse(await readFile(file, 'utf8').catch(() => '{"videos":[]}')), all = new Map(old.videos.filter(v => CHANNELS.some(c => c[0] === v.ch)).map(v => [v.id, v]));
 for (const [ch, uc] of CHANNELS) for (const [kind, p] of LISTS) {
   const list = p + uc.slice(2), f = await feed(list), g = await page(list), ids = [...new Set([...f, ...g, ...(ch === 'a' && kind === 'long' ? series : [])].map(v => v.id))]; let added = 0, before = 0;
   for (const id of ids) {
@@ -41,7 +41,6 @@ for (const [ch, uc] of CHANNELS) for (const [kind, p] of LISTS) {
     if (before > 2 && !whole) continue; // the lists run from new to old
     const d = x?.at ? day(x.at) : await dayOf(id); if (!d) { console.log('no day', id); before++; continue; } if (d < SINCE && !whole) { before++; continue; }
     const t = x?.t || await title(id); if (!t) { console.log('no title', id); continue; }
-    if ([...all.values()].some(v => v.ch !== ch && v.k === kind && same(v.t) === same(t))) continue; // the same video on the other channel shows once
     all.set(id, {id, t: title1(t), d, ch, k: kind, views}); added++;
   }
   // Popular: clearly more than is usual for this channel and this kind of video, judged by its newest 100.
