@@ -395,7 +395,7 @@ const Core = (() => {
     ['Team page', [['team.h', 'Heading', 'Our Team'], ['team.p', 'Description', 'Everyone has a page. Tap a name to see the work.']]],
     ['Footer', [['addressBn', 'Address', ''], ['foot.links', 'Heading of the links', 'Foundation'], ['foot.copy', 'Copyright', '© As-Sunnah Foundation'], ['foot.credit', 'Contributor heading', 'Website made by'], ['creditName', 'Contributor name', ''], ['creditRole', 'Contributor position', '']]],
     ['Login', [['login.h', 'Login heading', 'Welcome'], ['login.p', 'Login description', 'Use the same email and password as before.'], ['signup.h', 'New account heading', 'New account'], ['signup.p', 'New account description', 'Send your details. You can enter once the super admin approves.'], ['pending.p', 'While waiting for approval', 'Your request is with the super admin. This page opens by itself once you are approved.']]],
-    ['Inside pages', [['nav.work', 'Menu: My Work', 'My Work'], ['work.hi', 'Greeting', 'Assalamu Alaikum'], ['work.ask', 'Hint in the work box', 'What did you do? Write it here']]]
+    ['Inside pages', [['nav.work', 'Menu: My Work', 'My Work'], ['work.hi', 'Greeting', 'Assalamu Alaikum'], ['work.ask', 'Hint in the work box', 'Write your work here']]]
   ];
   const TEXTS = Object.fromEntries(TEXT.flatMap(g => g[1].map(([k, , v]) => [k, v])));
   // Each sentence has an English and a Bangla version. What the old site saved is used for both unless it is in Bangla only.

@@ -611,3 +611,5 @@ main:has(>.pwrap .master),main:has(.master){height:max(100dvh,470px);display:fle
 .hc[data-mine]{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.hc[data-mine]:hover{box-shadow:0 10px 24px -10px #0005}.hc.lift{opacity:.25}.hc.ghost{box-shadow:0 26px 50px -14px #0009}
 @media(min-width:681px){.dragging .h3s section:not(.none){position:sticky;top:76px}}@media(max-width:680px){.h3s section{flex-basis:100%}.dragging .h3s [data-col=done]{bottom:104px}.dragging .h3s [data-col=run].none{bottom:166px}}
 .h3s+.m{margin-top:10px}
+.qe>h2{margin:4px 6px 0;font-size:20px}.q1 textarea{background:var(--soft);border-radius:14px}.edb{flex:none;min-height:40px;padding:4px 14px;font-size:15px}
+.trow.fixing{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;background:var(--gb);border:0;border-radius:14px;padding:14px;margin-block:8px}.trow.fixing textarea.cell{width:100%;background:var(--card)}.fixing .row{gap:10px}

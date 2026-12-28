@@ -337,7 +337,7 @@ function arrive() {
   document.startViewTransition && !calm.matches && !document.hidden ? document.startViewTransition(draw).ready.catch(() => {}) : draw();
 }
 // Back and forward return to the page as it was, inside or not. The public menu and footer never lead inside.
-addEventListener('hashchange', () => { const was = history.state?.in; if (was !== undefined) step(was); document.querySelectorAll('dialog[open]').forEach(d => d.close()); arrive(); });
+addEventListener('hashchange', () => { U.fix = ''; const was = history.state?.in; if (was !== undefined) step(was); document.querySelectorAll('dialog[open]').forEach(d => d.close()); arrive(); });
 // The home picture follows the pointer a little, layer by layer.
 // The layers of the picture at the top follow the pointer softly, each by its own depth.
 const lean = {to: [0, 0], at: [0, 0], on: false};
