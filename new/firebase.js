@@ -26,7 +26,7 @@ function open() {
   stop();
   // visitors are given a copy that holds only what the public pages show
   watch('settings', ref('config', S.auth === 'in' ? 'siteSettings' : 'public'), d => S.raw = d || {});
-  watch('works', col('portfolio'), l => S.works = l.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')));
+  watch('works', col('portfolio'), l => S.picks = l);
   watch('leave', col('leave'), l => S.leave = Object.fromEntries(l.map(x => [x.id, x])));
   watch('shows', col('memberPortfolio'), l => S.shows = l.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')));
   if (S.auth === 'in') {

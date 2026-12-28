@@ -200,3 +200,13 @@ test('double works: on the sheet too, or twice on one day; only the super admin 
   const l = [p, o('1', 'নদীর ওপারে নাটিকা এডিট', {notDup: true}), o('2', 'এক কাজ'), o('3', 'এক  কাজ'), o('4', 'এক কাজ', {date: '2026-12-11'}), o('5', 'এক কাজ', {uid: 'b'}), o('6', 'নদীর ওপারে নাটিকা', {dupOk: true})];
   assert.deepEqual(C.doubled(l, users).map(x => x.t.id + x.hit.how).sort(), ['1like', '3twice']);
 });
+test('Published Work: videos join by themselves, the line of the team wins, nothing is shown twice', () => {
+  const list = [...cats, 'বড় ভিডিও'], v = (id, t, k = 'long', o = {}) => ({id: id.padEnd(11, 'x'), t, d: '2026-12-10', ch: 'a', k, views: 10, ...o}), cat = (t, k) => C.tubeCat(v('q', t, k), list);
+  assert.equal(cat('হারিয়ে যাওয়া সুন্নাহ-১৫ | সালাত'), 'হারিয়ে যাওয়া সুন্নাহ'); assert.equal(cat('হারিয়ে যাওয়া সুন্নাহ', 'short'), 'শর্টস'); assert.equal(cat('এই সপ্তাহের জুমার বিশেষ প্রশ্নোত্তর পর্ব'), 'জুমার প্রশ্নোত্তর');
+  assert.equal(cat('রজব মাসের আমল'), 'বড় ভিডিও'); assert.equal(cat('সদস্য সম্মেলন', 'live'), 'অন্যান্য'); assert.equal(C.tubeCat(v('q', 'রজব'), ['শর্টস', 'অন্যান্য']), 'অন্যান্য');
+  const tube = [v('one', 'রজবের আমল | Shaikh Ahmadullah #waz', 'long', {pop: 1}), v('two', 'দুই'), v('three', 'তিন', 'short', {pop: 1}), v('four', 'চার')], url = i => 'https://youtu.be/' + i.padEnd(11, 'x') + '?si=abc';
+  const picks = [{id: 'm', title: 'নিজের নাম', url: url('two'), category: 'নাটিকা', popular: true, createdAt: '2026-12-20'}, {id: 'h', title: 'তিন', url: url('three'), hidden: true}, {id: 's', title: 'চার', url: url('four'), popular: true, star: true}, {id: 'o', title: 'পুরনো', url: 'https://fb.com/x', createdAt: '2026-10-01'}];
+  const l = C.published(picks, tube, list), by = i => l.find(w => w.id === i);
+  assert.deepEqual(l.map(w => w.id).sort(), ['m', 'o', 's', 'yt-onexxxxxxxx']); assert.equal(by('yt-onexxxxxxxx').title, 'রজবের আমল'); assert.equal(by('yt-onexxxxxxxx').popular, true);
+  assert.equal(by('m').category, 'নাটিকা'); assert.equal(by('m').popular, false); assert.equal(by('s').popular, true); assert.equal(by('o').popular, undefined); assert.equal(C.published(picks, null, list).length, 3);
+});

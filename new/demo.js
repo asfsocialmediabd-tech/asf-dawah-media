@@ -56,7 +56,7 @@
   Object.defineProperty(S, 'gearFree', {get: () => ({items: S.gear.map(g => ({id: g.id, name: g.name, kind: g.kind, off: g.state === 'repair', busy: S.slips().filter(x => x.items.some(i => i.id === g.id && !i.back)).map(x => ({from: x.from, to: x.to}))}))})});
   Object.defineProperty(S, 'notices', {get: () => bell.filter(n => n.to === S.me?.id)});
   const W = [['নদীর ওপারে', 'নাটিকা'], ['ফজরের ডাক', 'হারিয়ে যাওয়া সুন্নাহ'], ['এক মিনিটে আদব', 'শর্টস'], ['পাহাড়ি পথের মাদ্রাসা', 'ডকুমেন্টারি'], ['গাছের ছায়া', 'শর্টস'], ['বইয়ের সাথে এক সন্ধ্যা', 'লেকচার'], ['শীতের রাতে', 'ডকুমেন্টারি'], ['মায়ের দোয়া', 'নাটিকা']];
-  S.works = W.map(([title, category], i) => ({id: id('w'), title, category, url: '', popular: i % 3 !== 2, month: today.slice(0, 7), createdAt: d(-i * 9) + 'T00:00:00Z'}));
+  S.picks = W.map(([title, category], i) => ({id: id('w'), title, category, url: '', popular: i % 3 !== 2, month: today.slice(0, 7), createdAt: d(-i * 9) + 'T00:00:00Z'}));
   const SH = {tn: [0, 7, 2, 4, 6], nf: [1, 5, 7, 0], sk: [4, 2, 6], rk: [3, 0, 1], ik: [7, 1, 0], fr: [5, 3], hd: [3, 7]};
   S.arts = {'নদীর ওপারে': 'river', 'ফজরের ডাক': 'mosque', 'এক মিনিটে আদব': 'mic', 'পাহাড়ি পথের মাদ্রাসা': 'hills', 'গাছের ছায়া': 'tree', 'বইয়ের সাথে এক সন্ধ্যা': 'book', 'শীতের রাতে': 'rain', 'মায়ের দোয়া': 'lantern', 'এক মিনিটে আদব: পর্ব ৭': 'mic', 'এক মিনিটে আদব: পর্ব ৮': 'mic', 'বই পড়ার কার্ড': 'book', 'আজ রাতের ঘোষণা': 'night'};
   S.shows = Object.entries(SH).flatMap(([uid, ws]) => ws.map(w => ({id: id('s'), uid, type: 'video', title: W[w][0], link: '', image: null, createdAt: d(-w) + 'T00:00:00Z'})));
@@ -68,7 +68,7 @@
   S.daily = [['tn', 'এক মিনিটে আদব: পর্ব ৮', -1, '17:00', 'শেষ হলে গ্রুপে জানাবে'], ['tn', 'নদীর ওপারে', 1, '12:00', 'আগে এটা শেষ করবে'], ['tn', 'শীতের রাতের গল্প', 1, '18:30', ''], ['nf', 'জুমার থাম্বনেইল', 0, '16:00', ''], ['nf', 'বই পড়ার কার্ড', 1, '11:00', 'দুই মাপে লাগবে'], ['rk', 'মাসিক হালাকা শুটিং', 1, '08:00', 'ক্যামেরা আগের রাতে চার্জ দেবে'], ['sk', 'শর্টসের ক্যাপশন ৩টি', 1, '', 'সন্ধ্যার আগে পোস্ট হবে'], ['ik', 'নতুন নাটিকার খসড়া', 2, '15:00', '']].map(([uid, title, day, time, note]) => ({id: id('y'), uid, title, ref: title === 'নদীর ওপারে' ? a.id : run(uid, title), day: d(day), time, note, done: '', by: 'hd', at: d(-1) + 'T11:00:00Z'}));
   for (const k of ['users', 'recent', 'production', 'mine', 'works', 'pub', 'reports', 'gear', 'bookings']) S.loaded[k] = true;
 
-  const LIST = {tasks: 'tasks', users: 'users', portfolio: 'works', memberPortfolio: 'shows', trash: 'trash', activity: 'log', gear: 'gear', bookings: 'bookings', ideas: 'ideas', meetings: 'meetings', daily: 'daily'}, at = c => c === 'notices' ? bell : c === 'memberNotes' ? allRecs : S[LIST[c]];
+  const LIST = {tasks: 'tasks', users: 'users', portfolio: 'picks', memberPortfolio: 'shows', trash: 'trash', activity: 'log', gear: 'gear', bookings: 'bookings', ideas: 'ideas', meetings: 'meetings', daily: 'daily'}, at = c => c === 'notices' ? bell : c === 'memberNotes' ? allRecs : S[LIST[c]];
   const set = (x, up) => { for (const [k, v] of Object.entries(up)) { const p = k.split('.'), last = p.pop(), o = p.reduce((y, q) => y[q] ||= {}, x); if (v === DEL) delete o[last]; else o[last] = v; } };
   const ok = v => { S.changed(); return Promise.resolve(v); };
   const MAPS = {plans: 'plans', teamPlans: 'teamPlans', sheetReports: 'reports', leave: 'leave'};

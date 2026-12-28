@@ -531,7 +531,21 @@ const Core = (() => {
     return out;
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
+  // Published Work: what the team wrote by hand (`picks`), with the videos of the two channels (`tube`, from .github/published.mjs)
+  // joined by themselves. These are only shown, never counted as anybody's work. A line of the team for the same video wins; its
+  // `hidden` keeps a video off the page, and `star` means that the Popular mark was set by hand and not by the views.
+  const tubeCat = (v, cats) => {
+    const c = v.k === 'short' ? 'শর্টস' : [[/হারিয়ে যাওয়া সুন্নাহ/, 'হারিয়ে যাওয়া সুন্নাহ'], [/জুমা.*প্রশ্নোত্তর/, 'জুমার প্রশ্নোত্তর'], [/নাটিকা|শর্ট ?ফিল্ম|short ?film/i, 'নাটিকা'], [/ডকুমেন্টারি|ডকুফিল্ম|documentary/i, 'ডকুমেন্টারি'], [/ওভিসি|\bovc\b/i, 'প্রমো / ওভিসি']].find(([r]) => new RegExp(same(r.source), r.flags).test(same(v.t)))?.[1] || (v.k === 'live' ? '' : 'বড় ভিডিও');
+    return cats.find(x => same(x) === same(c)) || 'অন্যান্য';
+  };
+  const tubeTitle = t => same(t).replace(/(^|\s)#[^\s#]+/g, '').split(/\s*\|+\s*/).filter(p => p && !/^((sh?aikh|sheikh) )?ahmadullah$|^as-sunnah foundation$/i.test(p.trim())).join(' | ').trim() || same(t);
+  function published(picks, tube, cats) {
+    const by = new Map((tube || []).map(v => [v.id, v])), seen = new Set(), out = [];
+    for (const p of picks) { const v = by.get(youtube(p.url)); if (v) seen.add(v.id); if (!p.hidden) out.push(v ? {...p, popular: p.star ? p.popular !== false : !!v.pop, createdAt: v.d, month: v.d.slice(0, 7)} : p); }
+    for (const v of by.values()) if (!seen.has(v.id)) out.push({id: 'yt-' + v.id, title: tubeTitle(v.t), url: 'https://youtu.be/' + v.id, category: tubeCat(v, cats), popular: !!v.pop, createdAt: v.d, month: v.d.slice(0, 7)});
+    return out.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, monthShort, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, doubled, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, monthShort, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, doubled, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickOf, KPIS, kpiOf, report, parseLines, published, tubeCat, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

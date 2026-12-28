@@ -118,7 +118,7 @@ Object.assign(A, {
   sound: () => Sound.toggle(), theme: () => { U.theme = isDark() ? 'light' : 'dark'; keep('dm-theme', U.theme); setTheme(); }, lang: () => { Lang.set(Lang.now === 'en' ? 'bn' : 'en'); closeList(); S.changed(); },
   nasheed: () => { Sound.song ? Sound.quiet() : songNow(); render(); return 1; }, nextsong: () => { songNow(1); return 1; },
   as: v => { S.io.as(v); U.d = fresh(); U.live = 0; U.typed = {}; go('work'); return 1; }, play: () => { toast(T('On the real site the video plays here')); return 1; },
-  filter: v => U.filter = v, vv: v => U.vv = v, vt: v => U.vt = v, allcats: () => U.ac = !U.ac, grid: () => U.grid = !U.grid, wk: v => U.wk = v, deep: () => { U.deep = 1; for (let i = 2; i < 13; i++) S.io.loadMonth(Core.addMonths(today().slice(0, 7), -i)); }, print: () => { CONFIG.demo ? toast(T('On the real site the PDF is made here')) : print(); return 1; },
+  filter: v => { U.filter = v; U.wn = 0; }, morew: () => U.wn = (U.wn || WN) + WN, vv: v => U.vv = v, vt: v => U.vt = v, allcats: () => U.ac = !U.ac, grid: () => U.grid = !U.grid, wk: v => { U.wk = v; U.wn = 0; }, deep: () => { U.deep = 1; for (let i = 2; i < 13; i++) S.io.loadMonth(Core.addMonths(today().slice(0, 7), -i)); }, print: () => { CONFIG.demo ? toast(T('On the real site the PDF is made here')) : print(); return 1; },
   stepin: () => step(true),
   // the browser's own question about putting the site on the phone; where there is none, the way to do it is told
   install: async () => { if (!asked) return toast(phoneSay()); asked.prompt(); const r = await asked.userChoice; asked = null; if (r.outcome === 'accepted') toast(T('Done. The icon is on your phone.')); render(); return 1; },
@@ -180,7 +180,7 @@ Object.assign(A, {
   selall: v => { const l = v ? v.split('|') : []; U.sel = l.every(i => U.sel.includes(i)) ? [] : l; }, moreall: () => U.more = 1, bulkdel: async () => { const l = [...U.sel], n = l.length; U.sel = []; await run((async () => { for (const i of l) await S.bin('tasks', {id: i}, Core.cleanTitle(S.tasks.find(t => t.id === i)?.title)); })(), T('{0} moved to the trash', nf(n)), async () => { for (const i of l) await S.restore(S.trash.find(x => x.id === i)); }); return 1; },
   golive: () => { U.live = 1; go('home'); return 1; }, quiet: v => { settings({quietCats: toggle(S.settings.quietCats, S.settings.quietCats.find(q => Core.same(q) === Core.same(v)) || v)}, 'Changed a setting: {0}', ['quietCats']); return 1; }, golive2: () => { U.live = 1; }, livedone: () => { U.live = 0; toast(T('Everything is saved')); },
   hm: v => { U.hm = Core.addMonths(U.hm || U.hm0, +v); S.io.loadMonth(U.hm); S.io.loadMonth(Core.addMonths(U.hm, -1)); },
-  popular: v => { const w = S.works.find(w => w.id === v); run(S.editSiteWork(v, {popular: w.popular === false}), w.popular === false ? T('Marked as popular') : T('Popular mark removed')); return 1; }, delsite: v => { const w = S.works.find(w => w.id === v); bin('portfolio', w, w.title); return 1; },
+  popular: v => { const w = S.works.find(w => w.id === v); run(S.editSiteWork(v, {popular: w.popular === false, star: true}), w.popular === false ? T('Marked as popular') : T('Popular mark removed')); return 1; }, delsite: v => { const w = S.works.find(w => w.id === v); if (S.onTube(w)) run(S.editSiteWork(v, {hidden: true}), T('Taken off the page'), () => S.editSiteWork(v, {hidden: false})); else bin('portfolio', w, w.title); return 1; }, showsite: v => { run(S.editSiteWork(v, {hidden: false}), T('Back on the page')); return 1; },
   restore: v => { const x = S.trash.find(x => x.id === v); run(S.restore(x), T('“{0}” is back', x.title)); return 1; },
   backup: () => { run(S.io.backup().then(d => save(`dawah-media-backup-${today()}.json`, 'application/json', JSON.stringify(d, null, 1))), T('The backup is downloaded')); return 1; },
   // account
@@ -358,6 +358,9 @@ let shown; S.on(() => { const k = S.auth; render(shown !== k); shown = k; });
 if (route().p === 'add') U.d = fresh(Core.isDate(route().id) ? route().id : today());
 // The videos for the monitor on the home page. What came last time is shown at once, and stays when nothing comes.
 try { S.tv ||= JSON.parse(keep('dm-tv')); } catch {}
+// The videos for Published Work, in the same way.
+try { S.tube = JSON.parse(keep('dm-tube')); S.changed(); } catch {}
 render(1); shown = S.auth;
 if (CONFIG.videos) addEventListener('load', () => fetch(CONFIG.videos).then(r => r.ok ? r.json() : null).then(d => { const s = JSON.stringify(d); if (!d?.channels?.some(c => c.videos?.length) || s === keep('dm-tv')) return; S.tv = d; keep('dm-tv', s); if (route().p === 'home') render(); }).catch(() => {}));
+if (CONFIG.published) addEventListener('load', () => fetch(CONFIG.published).then(r => r.ok ? r.json() : null).then(d => { if (!d?.videos?.length || d.at === S.tube?.at) return; S.tube = d; keep('dm-tube', JSON.stringify(d)); S.changed(); }).catch(() => {}).finally(() => { if (!S.tube) { S.tube = {videos: []}; S.changed(); } }));
 if (!CONFIG.demo) import('./firebase.js').catch(e => { console.error(e); S.auth = 'out'; S.changed(); toast(T('No connection. Check the internet and open the page again.')); });
