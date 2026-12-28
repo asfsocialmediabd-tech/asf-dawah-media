@@ -15,6 +15,7 @@ const Core = (() => {
   const addDays = (s, n) => { const d = at(s); d.setDate(d.getDate() + n); return iso(d); };
   const addMonths = (ym, n) => { const d = at(ym + '-01'); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
   const daysBetween = (a, b) => Math.round((at(b) - at(a)) / 864e5);
+  const SHORT = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রি', 'মে', 'জুন', 'জুলা', 'আগ', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'], monthShort = ym => isBn() ? SHORT[+ym.slice(5) - 1] : MONTHS_EN[+ym.slice(5) - 1].slice(0, 3);
   const day = s => !isDate(s) ? '' : isBn() ? `${bn(+s.slice(8))} ${MONTHS[+s.slice(5, 7) - 1]}` : `${+s.slice(8)} ${MONTHS_EN[+s.slice(5, 7) - 1].slice(0, 3)}`;
   const weekday = s => (isBn() ? DAYS : DAYS_EN)[at(s).getDay()];
   const monthName = ym => /^\d{4}-\d\d$/.test(ym || '') ? `${(isBn() ? MONTHS : MONTHS_EN)[+ym.slice(5) - 1]} ${nf(ym.slice(0, 4))}` : '';
@@ -25,12 +26,14 @@ const Core = (() => {
   const PLATFORMS = ['Ahmadullah (FB)', 'Ahmadullah (YT)', 'As-Sunnah Foundation (FB)', 'As-Sunnah Foundation (YT)', 'ইসলামী প্রশ্নোত্তর (FB)', 'ইসলামী প্রশ্নোত্তর (YT)', 'শরয়ী সমাধান (FB)', 'শরয়ী সমাধান (YT)', 'As-Sunnah (LinkedIn)', 'Internal / All Platforms'];
   // Seven kinds the foundation's monthly report counts apart. They join the list by themselves until the list is first changed in the dashboard.
   const SHOOT = ['অডিটোরিয়াম ও হালাকা শুটিং', 'স্টুডিও ও অন্যান্য শুটিং', 'শায়খের আউটডোর শুট', 'শায়খের আউটডোর লেকচার'], ADDED = [['শুটিং', SHOOT], ['গ্রাফিক ডিজাইন', ['হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড']], ['', ['ইমাম প্রশিক্ষণ', 'হামিং']]];
+  // Two more, so that graphic design stays for large design work. They join a list that was changed before they came (catsNew below 2) as well.
+  const CARD = 'ফটোকার্ড', THUMB = 'থাম্বনেইল', CARDS = [['গ্রাফিক ডিজাইন', [CARD, THUMB]]];
   const NEW = ADDED.flatMap(a => a[1]);
-  const withNew = l => { l = [...l]; for (const [after, add] of ADDED) { const i = l.indexOf(after); l.splice(i < 0 ? l.length : i + 1, 0, ...add.filter(c => !l.includes(c))); } return l; };
+  const withNew = (l, kinds) => { l = [...l]; for (const [after, add] of kinds) { const i = l.indexOf(after); l.splice(i < 0 ? l.length : i + 1, 0, ...add.filter(c => !l.includes(c))); } return l; };
   // Kinds whose titles are for the team only. Visitors see how many, not what.
   const QUIET = ['মিটিং', 'কপিরাইট ইস্যু সমাধান', 'কপিরাইট ও রাইটস ম্যানেজার সমাধান'];
   // Names kept in Bangla in the database, shown in English when the site is in English.
-  const NAME_EN = {'হারিয়ে যাওয়া সুন্নাহ': 'Lost Sunnah', 'নাটিকা': 'Short Drama', 'ডকুমেন্টারি': 'Documentary', 'প্রমো / ওভিসি': 'Promo / OVC', 'টিভিসি': 'TVC', 'টাইটেল ও ক্যাপশন': 'Titles & Captions', 'নাটিকা স্ক্রিপ্ট': 'Drama Script', 'প্রেস রিলিজ': 'Press Release', 'জুমার প্রশ্নোত্তর': 'Friday Q&A', 'শর্টস': 'Shorts', 'লেকচার': 'Lecture', 'গ্রাফিক ডিজাইন': 'Graphic Design', 'কন্টেন্ট পাবলিশ': 'Content Publishing', 'অন্যান্য': 'Others', 'বড় ভিডিও': 'Long Video', 'শুটিং': 'Shooting', 'মিটিং': 'Meeting', 'বড় ভিডিও থেকে ক্লিপস বের করা': 'Clips from Long Videos', 'বড় আলোচনা থেকে ক্লিপস বের করা': 'Clips from Long Talks', 'কপিরাইট ইস্যু সমাধান': 'Copyright Resolution', 'কপিরাইট ও রাইটস ম্যানেজার সমাধান': 'Copyright and Rights Manager', 'শরয়ী সম্পাদনা': 'Sharia Editing', 'সেমিনার': 'Seminar', 'হালাকা': 'Halaqa', 'পুরাতন ভিডিও থেকে ইস্যুভিত্তিক কন্টেন্ট': 'Topical Content from Old Videos', 'পুরাতন কন্টেন্ট থেকে ইস্যু কন্টেন্ট বের করা': 'Topical Content from Old Content', 'কন্টেন্ট বের করা': 'Finding Content', 'রাফকাট': 'Rough Cut', 'টিম ম্যানেজমেন্ট ও কাজের তদারকি': 'Team Management and Supervision', 'স্ক্রিপ্ট রাইটিং ও গবেষণা': 'Script Writing and Research', 'ভিডিও শুটিং ও ক্যামেরা অপারেশন': 'Video Shooting and Camera', 'লং ভিডিও ও লেকচার এডিটিং': 'Long Video and Lecture Editing', 'পডকাস্ট': 'Podcast', 'কাজ': 'Work', 'অডিটোরিয়াম ও হালাকা শুটিং': 'Auditorium and Halaqa Shooting', 'স্টুডিও ও অন্যান্য শুটিং': 'Studio and Other Shooting', 'শায়খের আউটডোর শুট': 'Shaikh Outdoor Shoot', 'শায়খের আউটডোর লেকচার': 'Shaikh Outdoor Lecture', 'হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড': 'Lost Sunnah Photocard', 'ইমাম প্রশিক্ষণ': 'Imam Training', 'হামিং': 'Humming',
+  const NAME_EN = {'ফটোকার্ড': 'Photocard', 'থাম্বনেইল': 'Thumbnail', 'হারিয়ে যাওয়া সুন্নাহ': 'Lost Sunnah', 'নাটিকা': 'Short Drama', 'ডকুমেন্টারি': 'Documentary', 'প্রমো / ওভিসি': 'Promo / OVC', 'টিভিসি': 'TVC', 'টাইটেল ও ক্যাপশন': 'Titles & Captions', 'নাটিকা স্ক্রিপ্ট': 'Drama Script', 'প্রেস রিলিজ': 'Press Release', 'জুমার প্রশ্নোত্তর': 'Friday Q&A', 'শর্টস': 'Shorts', 'লেকচার': 'Lecture', 'গ্রাফিক ডিজাইন': 'Graphic Design', 'কন্টেন্ট পাবলিশ': 'Content Publishing', 'অন্যান্য': 'Others', 'বড় ভিডিও': 'Long Video', 'শুটিং': 'Shooting', 'মিটিং': 'Meeting', 'বড় ভিডিও থেকে ক্লিপস বের করা': 'Clips from Long Videos', 'বড় আলোচনা থেকে ক্লিপস বের করা': 'Clips from Long Talks', 'কপিরাইট ইস্যু সমাধান': 'Copyright Resolution', 'কপিরাইট ও রাইটস ম্যানেজার সমাধান': 'Copyright and Rights Manager', 'শরয়ী সম্পাদনা': 'Sharia Editing', 'সেমিনার': 'Seminar', 'হালাকা': 'Halaqa', 'পুরাতন ভিডিও থেকে ইস্যুভিত্তিক কন্টেন্ট': 'Topical Content from Old Videos', 'পুরাতন কন্টেন্ট থেকে ইস্যু কন্টেন্ট বের করা': 'Topical Content from Old Content', 'কন্টেন্ট বের করা': 'Finding Content', 'রাফকাট': 'Rough Cut', 'টিম ম্যানেজমেন্ট ও কাজের তদারকি': 'Team Management and Supervision', 'স্ক্রিপ্ট রাইটিং ও গবেষণা': 'Script Writing and Research', 'ভিডিও শুটিং ও ক্যামেরা অপারেশন': 'Video Shooting and Camera', 'লং ভিডিও ও লেকচার এডিটিং': 'Long Video and Lecture Editing', 'পডকাস্ট': 'Podcast', 'কাজ': 'Work', 'অডিটোরিয়াম ও হালাকা শুটিং': 'Auditorium and Halaqa Shooting', 'স্টুডিও ও অন্যান্য শুটিং': 'Studio and Other Shooting', 'শায়খের আউটডোর শুট': 'Shaikh Outdoor Shoot', 'শায়খের আউটডোর লেকচার': 'Shaikh Outdoor Lecture', 'হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড': 'Lost Sunnah Photocard', 'ইমাম প্রশিক্ষণ': 'Imam Training', 'হামিং': 'Humming',
     'ইসলামী প্রশ্নোত্তর': 'Islamic Q&A', 'শরয়ী সমাধান': 'Shariah Solutions', 'ভিডিও এডিটর': 'Video Editor', 'গ্রাফিক ডিজাইনার': 'Graphic Designer', 'সোশ্যাল মিডিয়া এক্সিকিউটিভ': 'Social Media Executive', 'ক্যামেরা': 'Camera', 'ক্যামেরাম্যান': 'Cameraman', 'স্ক্রিপ্ট রাইটার': 'Script Writer', 'ইন্টার্ন': 'Intern', 'সুপারভাইজার': 'Supervisor', 'মিডিয়া ডিরেক্টর': 'Media Director', 'কন্টেন্ট ম্যানেজার': 'Content Manager'};
   const NAME_BN = {Gimbal: 'গিম্বল', Drone: 'ড্রোন', Sound: 'সাউন্ড', Lens: 'লেন্স', Stand: 'স্ট্যান্ড', Microphone: 'মাইক্রোফোন', Battery: 'ব্যাটারি', Editing: 'এডিটিং', 'Thumbnail/Poster': 'থাম্বনেইল/পোস্টার', Direction: 'নির্দেশনা', Camera: 'ক্যামেরা', Script: 'স্ক্রিপ্ট', 'With Assigned': 'সহযোগী', Light: 'লাইট', OutSourcing: 'বাইরের কেউ', Others: 'অন্যান্য', Cameraman: 'ক্যামেরাম্যান', 'Script Writer': 'স্ক্রিপ্ট রাইটার', 'Media Director': 'মিডিয়া ডিরেক্টর', 'Media Supervisor': 'মিডিয়া সুপারভাইজার', 'Content Manager': 'কন্টেন্ট ম্যানেজার', 'Production Manager': 'প্রোডাকশন ম্যানেজার', 'Video Editor': 'ভিডিও এডিটর', 'Junior Video Editor': 'জুনিয়র ভিডিও এডিটর', 'Graphic Designer': 'গ্রাফিক ডিজাইনার', 'Social Media Executive': 'সোশ্যাল মিডিয়া এক্সিকিউটিভ', Executive: 'এক্সিকিউটিভ', 'Senior Executive': 'সিনিয়র এক্সিকিউটিভ', 'Junior Executive': 'জুনিয়র এক্সিকিউটিভ', Intern: 'ইন্টার্ন', 'Cinematographer & Video Editor': 'সিনেমাটোগ্রাফার ও ভিডিও এডিটর', 'Assistant Sharia Editor & Graphic Designer': 'সহকারী শরয়ী সম্পাদক ও গ্রাফিক ডিজাইনার',
     'Ai Video': 'এআই ভিডিও', 'Ai Song': 'এআই নাশিদ', Documentary: 'ডকুমেন্টারি', 'Short Film': 'শর্টফিল্ম', Lecture: 'লেকচার', Shorts: 'শর্টস', OVC: 'ওভিসি', 'Content from old videos': 'পুরাতন ভিডিও থেকে কন্টেন্ট', Ahmadullah: 'শায়খ আহমাদুল্লাহ', 'Shaikh Ahmadullah': 'শায়খ আহমাদুল্লাহ', 'As-Sunnah Foundation': 'আস-সুন্নাহ ফাউন্ডেশন', 'As-Sunnah': 'আস-সুন্নাহ', 'Internal / All Platforms': 'সব প্ল্যাটফর্ম', 'All Platforms': 'সব প্ল্যাটফর্ম', YouTube: 'ইউটিউব', Facebook: 'ফেসবুক', LinkedIn: 'লিংকডইন', WhatsApp: 'হোয়াটসঅ্যাপ', Instagram: 'ইনস্টাগ্রাম', Title: 'টাইটেল', Thumbnail: 'থাম্বনেইল', Description: 'বিবরণ', Tags: 'ট্যাগ'};
@@ -60,7 +63,7 @@ const Core = (() => {
   const settings = (raw = {}) => { own = new Map(Object.entries(raw.dict || {}).map(([k, v]) => [same(k), v])); return {
     planTargetCount: 50, ...raw,
     platforms: raw.platforms?.length ? raw.platforms.map(platform) : PLATFORMS,
-    portfolioCategories: (l => [...new Set([...(raw.catsNew ? l : withNew(l)), 'অন্যান্য'])])((raw.portfolioCategories?.length ? raw.portfolioCategories : CATEGORIES).map(cleanCat)),
+    portfolioCategories: (l => [...new Set([...withNew(l, [...(raw.catsNew ? [] : ADDED), ...(raw.catsNew >= 2 ? [] : CARDS)]), 'অন্যান্য'])])((raw.portfolioCategories?.length ? raw.portfolioCategories : CATEGORIES).map(cleanCat)),
     quietCats: raw.quietCats || QUIET,
     sheetColumns: raw.sheetColumns?.length ? raw.sheetColumns : COLUMNS,
     pubChecks: raw.pubChecks || CHECKS, footLinks: raw.footLinks || LINKS,
@@ -115,7 +118,6 @@ const Core = (() => {
   const shootOf = title => { const t = same(title), out = /আউটডোর|outdoor/i.test(t); return SHOOT[out ? /লেকচার|আলোচনা|lecture/i.test(t) ? 3 : 2 : HALL.test(t) ? 0 : 1]; };
   const HALL = new RegExp(['অডিটোরিয়াম', 'auditorium', 'হালাকা', 'halaqa', 'নাসিহা', 'নসীহা', 'নসিহা', 'জুমা', 'ফজর', 'মসজিদ', 'আলোচনা', 'প্রোগ্রাম', 'ইমাম প্রশিক্ষ', 'নামাজ', 'সালাত', 'রিইউনি'].map(same).join('|'), 'i');
   const isShoot = c => ['শুটিং', 'ভিডিও শুটিং ও ক্যামেরা অপারেশন'].some(x => same(x) === same(c));
-  // The kind to offer for new work: an old general shooting becomes one of the four, when the list has them.
   // "Lost Sunnah" is a project: its number is the number of episodes made, and those are the cards of the Production sheet.
   // Work written under that name that is not an episode is counted as what it really is. A clip is the usual one, so
   // that is also the answer when the title does not say. Nothing stored is changed.
@@ -134,8 +136,7 @@ const Core = (() => {
   const ofLost = title => /lost sunnah/i.test(title) || same(title).includes(LOST);
   const kindOf = (t, cats) => isLost(category(rawCat(t), cats)) ? lostKind(t, cats) : category(rawCat(t), cats);
   // the kinds a person can choose for their own work
-  const ownCats = cats => pickCats(cats).filter(c => !isLost(c));
-  const pickCats = cats => cats.some(c => SHOOT.includes(c)) ? cats.filter(c => !isShoot(c)) : cats;
+  const ownCats = cats => cats.filter(c => !isLost(c));
   const pickOf = (cat, title, cats) => isShoot(cat) && cats.includes(shootOf(title)) ? shootOf(title) : cat;
   function category(raw, cats) {
     const c = cleanCat(raw), k = same(c).toLowerCase(), exact = cats.find(x => same(cleanCat(x)).toLowerCase() === k);
@@ -322,16 +323,19 @@ const Core = (() => {
   const words = s => en(cleanTitle(s)).toLowerCase().split(/[\s,:;|()\-–/]+/).filter(w => w.length > 1 && !/^\d+$/.test(w));
   // Which category a new title most likely belongs to: the same or a similar earlier title first, then words in the
   // title itself, then what this person does most. Returns {cat, row}; row is the earlier work it was learned from.
+  const LOSTCARD = 'হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড', CARD_RE = says(['ফটো ?কার্ড', 'photo ?card']), THUMB_RE = says(['থাম্বনেইল', 'থাম্বনেল', 'thumbnail']), SHOOT_RE = says(['শ্যুট', 'শুট', 'shoot']);
   function guess(title, rows, cats) {
     const w = words(title), n = {}; let best, score = 0;
     if (ofLost(title) && CLIP.test(same(title)) && cats.includes('শর্টস')) return {cat: 'শর্টস', row: rows.find(r => r.cat === 'শর্টস')};
     rows.forEach(r => n[r.cat] = (n[r.cat] || 0) + 1);
     const clip = CLIP.test(same(title)); // a clip is never another lecture, however alike the names
     if (w.length) for (const r of rows) { if (clip && isLong(r.cat)) continue; const v = words(r.title), hit = w.filter(x => v.includes(x)).length, k = hit / Math.max(w.length, v.length) + (r.title === title ? 1 : 0); if (hit && k > score) { score = k; best = r; } }
+    // these two were graphic design before, so earlier titles would lead the wrong way
+    const card = THUMB_RE.test(same(title)) ? THUMB : CARD_RE.test(same(title)) ? (ofLost(title) && cats.includes(LOSTCARD) ? LOSTCARD : CARD) : ''; if (cats.includes(card)) return {cat: card, row: best || rows.find(r => r.cat === card)};
     if (best && score >= .5 && cats.includes(best.cat)) return {cat: best.cat, row: best};
     // the last word names the thing itself in Bangla ("জুমার পোস্টার" is a poster), so it is tried first
     const named = x => cats.find(c => c !== 'অন্যান্য' && (en(x).toLowerCase().includes(cleanCat(c).toLowerCase()) || matches(x, c)));
-    const byWord = w.length && (named(w.at(-1)) || named(title));
+    const byWord = w.length && (named(w.at(-1)) || named(title) || (SHOOT_RE.test(same(title)) && cats.includes('শুটিং') && 'শুটিং'));
     if (byWord) return {cat: byWord, row: rows.find(r => r.cat === byWord)};
     if (best && score >= .25 && cats.includes(best.cat)) return {cat: best.cat, row: best};
     const top = Object.keys(n).filter(c => cats.includes(c)).sort((a, b) => n[b] - n[a])[0];
@@ -419,7 +423,7 @@ const Core = (() => {
   const planItems = (list, from = 0) => Object.fromEntries(list.map((x, i) => ['p' + String(from + i + 1).padStart(3, '0') + key(x.t), {t: x.t, n: x.n || 1, d: 0, done: false, uid: x.uid || '', due: x.due || '', o: from + i + 1}]));
 
   // ---- the monthly report of the foundation: the rows of its sheet in their order, and which kinds of ours go in each.
-  const KPIS = [['হারিয়ে যাওয়া সুন্নাহ', 'হারিয়ে যাওয়া সুন্নাহ'], ['নাটিকা', 'নাটিকা', 'Short Film', 'Drama'], ['নাটিকা স্ক্রিপ্ট', 'নাটিকা স্ক্রিপ্ট', 'স্ক্রিপ্ট রাইটিং ও গবেষণা'], ['ডকুমেন্টারি', 'ডকুমেন্টারি', 'Documentary', 'L. Documentary Editing'], ['OVC', 'প্রমো / ওভিসি', 'OVC', 'টিভিসি'], ['সেমিনার / হালাকা', 'সেমিনার', 'হালাকা'], ['গ্রাফিক / পোস্টার', 'গ্রাফিক ডিজাইন'], ['প্রেস রিলিজ', 'প্রেস রিলিজ'], ['অডিটোরিয়াম ও হালাকা শ্যুটিং', SHOOT[0]], ['স্টুডিও ও অন্যান্য শ্যুটিং', SHOOT[1]],
+  const KPIS = [['হারিয়ে যাওয়া সুন্নাহ', 'হারিয়ে যাওয়া সুন্নাহ'], ['নাটিকা', 'নাটিকা', 'Short Film', 'Drama'], ['নাটিকা স্ক্রিপ্ট', 'নাটিকা স্ক্রিপ্ট', 'স্ক্রিপ্ট রাইটিং ও গবেষণা'], ['ডকুমেন্টারি', 'ডকুমেন্টারি', 'Documentary', 'L. Documentary Editing'], ['OVC', 'প্রমো / ওভিসি', 'OVC', 'টিভিসি'], ['সেমিনার / হালাকা', 'সেমিনার', 'হালাকা'], ['গ্রাফিক / পোস্টার', 'গ্রাফিক ডিজাইন', CARD, THUMB], ['প্রেস রিলিজ', 'প্রেস রিলিজ'], ['অডিটোরিয়াম ও হালাকা শ্যুটিং', SHOOT[0]], ['স্টুডিও ও অন্যান্য শ্যুটিং', SHOOT[1]],
     ['ইস্যুভিত্তিক পুরাতন কন্টেন্ট', 'পুরাতন ভিডিও থেকে ইস্যুভিত্তিক কন্টেন্ট', 'পুরাতন কন্টেন্ট থেকে ইস্যু কন্টেন্ট বের করা', 'Content from old videos', 'কন্টেন্ট বের করা'], ['কপিরাইট', 'কপিরাইট ইস্যু সমাধান', 'কপিরাইট ও রাইটস ম্যানেজার সমাধান'], ['জুমার প্রশ্নোত্তর', 'জুমার প্রশ্নোত্তর'], ['শায়খের আউটডোর শুট', SHOOT[2]], ['শায়খের আউটডোর লেকচার', SHOOT[3]], ['শর্টস / রিলস', 'শর্টস', 'Shorts', 'বড় ভিডিও থেকে ক্লিপস বের করা', 'বড় আলোচনা থেকে ক্লিপস বের করা'], ['Standard Video', 'বড় ভিডিও', 'Ai Video', 'লেকচার', 'Lecture', 'লং ভিডিও ও লেকচার এডিটিং', 'G. Large Video Editing'], ['হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড', 'হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড'], ['মিটিং', 'মিটিং'], ['শরয়ী সম্পাদনা', 'শরয়ী সম্পাদনা'], ['ইমাম প্রশিক্ষণ', 'ইমাম প্রশিক্ষণ'], ['হামিং', 'হামিং', 'Ai Song'],
     ['রিচ / ভিউ (মিলিয়ন)'], ['Followers + Subscribes'], ['মোট কন্টেন্ট']].map(([name, ...cats]) => ({name, cats}));
   const kpiRow = new Map(KPIS.flatMap((k, i) => k.cats.map(c => [same(c).toLowerCase(), i])));
@@ -516,6 +520,6 @@ const Core = (() => {
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, monthShort, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

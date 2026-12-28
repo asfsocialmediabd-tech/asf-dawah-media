@@ -108,9 +108,11 @@ test('the page of one kind of work adds up to the number shown for it', () => {
 test('meetings and copyright are only a number to visitors, until the list is changed', () => {
   const s = C.settings(); assert.deepEqual(s.quietCats.map(c => C.isQuiet(c, s.quietCats)), s.quietCats.map(() => true)); assert.equal(s.quietCats.length, 3); assert.ok(!C.isQuiet('শর্টস', s.quietCats));
 });
-test('new kinds of work join a saved list once; shooting is offered as four', () => {
+test('new kinds of work join a saved list once; shooting is offered as itself and as four', () => {
   const l = C.settings({portfolioCategories: ['শর্টস', 'শুটিং', 'অন্যান্য']}).portfolioCategories; for (const c of C.SHOOT) assert.ok(l.includes(c)); assert.equal(l.length, new Set(l).size);
-  assert.ok(!C.settings({portfolioCategories: ['শর্টস'], catsNew: 1}).portfolioCategories.includes(C.SHOOT[0])); assert.ok(!C.pickCats(l).includes('শুটিং')); assert.ok(C.pickCats(['শুটিং']).includes('শুটিং'));
+  assert.ok(!C.settings({portfolioCategories: ['শর্টস'], catsNew: 1}).portfolioCategories.includes(C.SHOOT[0])); assert.ok(C.ownCats(l).includes('শুটিং'));
+  const kinds = n => C.settings({portfolioCategories: ['গ্রাফিক ডিজাইন', 'শর্টস'], catsNew: n}).portfolioCategories; assert.deepEqual(kinds(true), ['গ্রাফিক ডিজাইন', 'ফটোকার্ড', 'থাম্বনেইল', 'শর্টস', 'অন্যান্য']); assert.deepEqual(kinds(2), ['গ্রাফিক ডিজাইন', 'শর্টস', 'অন্যান্য']);
+  const old = [{title: 'শীতের ফটোকার্ড', cat: 'গ্রাফিক ডিজাইন'}], g = t => C.guess(t, old, C.ownCats(l)).cat; assert.deepEqual(['শীতের ফটোকার্ড', 'নতুন লেকচারের থাম্বনেইল', 'শুটিং', 'মাঠে শ্যুট', 'হারিয়ে যাওয়া সুন্নাহ ফটোকার্ড'].map(g), ['ফটোকার্ড', 'থাম্বনেইল', 'শুটিং', 'শুটিং', 'হারিয়ে যাওয়া সুন্নাহ নিয়ে ফটোকার্ড']);
   assert.deepEqual(['জুমার আলোচনা, অডিটোরিয়াম', 'শায়খের আউটডোর লেকচার', 'আউটডোর শুট', 'স্টুডিও'].map(t => C.SHOOT.indexOf(C.shootOf(t))), [0, 3, 2, 1]);
 });
 test('a number inside a name is not an amount', () => {
@@ -166,7 +168,8 @@ test('today and tomorrow: the next day comes by itself, what is left stands apar
   assert.deepEqual(o.now.filter(x => C.dayLate(x, on, '12:00')).map(x => x.id), ['early']);
   assert.deepEqual(['00:30', '05:00', '09:15', '12:00', '15:30', '18:00', '20:00', '', 'x'].map(C.clock), ['রাত ১২:৩০', 'ভোর ৫টা', 'সকাল ৯:১৫', 'দুপুর ১২টা', 'বিকাল ৩:৩০', 'সন্ধ্যা ৬টা', 'রাত ৮টা', '', '']);
 });
-test('today and tomorrow: earlier work and work with its date today or tomorrow come from the site by themselves, each once', () => {
+test('today and tomorrow: earlier work and work with its date today or tomorrow come from the site by themselves, each once', c => {
+  c.mock.timers.enable({apis: ['Date'], now: new Date('2026-12-27T06:00:00Z')});
   const on = '2026-12-27', eve = '2026-12-28', p = (id, x) => proj({id, title: id, date: '2026-12-20', ...x}), g = (ref, day) => ({id: 'g' + ref, uid: 'a', title: ref, ref, day, time: '', note: '', done: ''});
   const l = [p('run'), p('pend', {status: 'Pending'}), p('later', {date: '2027-01-05'}), p('eve', {date: eve}), p('due', {dueDate: eve}), p('shoot', {shootingDate: eve}), p('others', {shootingDate: eve, plan: {who: ['b']}}), p('ready', {status: 'Ready', readyDate: on}), p('out', {publishDate: on, status: 'Completed'}),
     {id: 'own', uid: 'a', title: 'own', category: 'শর্টস', status: 'Pending', date: '2026-12-26', month: '2026-12', quantity: 1}];
