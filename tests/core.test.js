@@ -210,3 +210,8 @@ test('Published Work: videos join by themselves, the line of the team wins, noth
   assert.deepEqual(l.map(w => w.id).sort(), ['m', 'o', 's', 'yt-onexxxxxxxx']); assert.equal(by('yt-onexxxxxxxx').title, 'রজবের আমল'); assert.equal(by('yt-onexxxxxxxx').popular, true);
   assert.equal(by('m').category, 'নাটিকা'); assert.equal(by('m').popular, false); assert.equal(by('s').popular, true); assert.equal(by('o').popular, undefined); assert.equal(C.published(picks, null, list).length, 3);
 });
+test('Published Work: shorts are marked, whatever category or star they have', () => {
+  const list = [...cats, 'বড় ভিডিও'], v = (id, k) => ({id: id.padEnd(11, 'x'), t: id, d: '2026-12-10', ch: 'a', k, views: 1}), u = i => 'https://youtu.be/' + i.padEnd(11, 'x');
+  const l = C.published([{id: 'm', title: 'm', url: u('three'), category: 'নাটিকা', star: true, popular: true}, {id: 'n', title: 'n', url: 'https://www.youtube.com/shorts/abcdefghijk', category: 'নাটিকা'}, {id: 'o', title: 'o', url: 'https://fb.com/x', category: 'শর্টস'}, {id: 'p', title: 'p', url: 'https://fb.com/y', category: 'লেকচার'}], [v('one', 'long'), v('two', 'short'), v('three', 'short')], list);
+  assert.deepEqual(l.filter(w => w.short).map(w => w.id).sort(), ['m', 'n', 'o', 'yt-twoxxxxxxxx']);
+});
