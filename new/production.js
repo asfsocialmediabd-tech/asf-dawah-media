@@ -193,26 +193,35 @@ async function moveCard(id, to, e) {
 }
 // Dragging works with a mouse at once and with a finger after a short press, so the page still scrolls.
 let drag;
+// own works on My Work use the same dragging: `data-mine` instead of `data-card`
+function moveOwn(id, to, e) {
+  const t = S.tasks.find(t => t.id === id); if (!t || t.isPipeline || t.uid !== S.me?.id || ownPlace(t) === to) return;
+  if (to === 'done') return A.ownDone(id, e);
+  const was = S.wasWork(t); Sound.play('drop'); run(S.putWork(id, to), to === 'run' ? T('Now in “Running”') : T('Now in “Pending”'), () => S.io.update('tasks', id, was));
+}
+const ownPlace = t => t.status === 'Completed' ? 'done' : t.status === 'Pending' ? 'wait' : 'run';
 function dragStart(x, y) {
   const c = drag.card, r = c.getBoundingClientRect(), g = c.cloneNode(true); drag.on = true; drag.dx = x - r.left; drag.dy = y - r.top;
-  g.className = 'card ghost'; g.style.width = r.width + 'px'; g.removeAttribute('data-k'); g.querySelectorAll('[style]').forEach(n => n.style.viewTransitionName = 'none'); document.body.append(g); drag.g = g; c.classList.add('lift'); document.body.classList.add('dragging'); Sound.play('tap');
-  const t = S.tasks.find(t => t.id === c.dataset.card); document.querySelectorAll('[data-col]').forEach(n => n.classList.toggle('can', mayMove(t, n.dataset.col) && (END.some(e => e[0] === n.dataset.col) || Core.stages(t, S.users).some(s => s.col === n.dataset.col)))); dragMove(x, y);
+  g.className = c.className + ' ghost'; g.style.width = r.width + 'px'; g.removeAttribute('data-k'); g.querySelectorAll('[style]').forEach(n => n.style.viewTransitionName = 'none'); document.body.append(g); drag.g = g; c.classList.add('lift'); document.body.classList.add('dragging'); Sound.play('tap');
+  const t = S.tasks.find(t => t.id === (c.dataset.card || c.dataset.mine)); document.querySelectorAll('[data-col]').forEach(n => n.classList.toggle('can', c.dataset.mine ? n.dataset.col !== ownPlace(t) : mayMove(t, n.dataset.col) && (END.some(e => e[0] === n.dataset.col) || Core.stages(t, S.users).some(s => s.col === n.dataset.col)))); dragMove(x, y);
 }
 function dragMove(x, y) {
   drag.g.style.transform = `translate(${x - drag.dx}px,${y - drag.dy}px) rotate(${Math.max(-5, Math.min(5, (x - drag.x) / 40))}deg)`;
   const col = document.elementFromPoint(x, y)?.closest('[data-col]'); if (col !== drag.col) { drag.col?.classList.remove('over'); col?.classList.add('over'); drag.col = col; }
   const kb = $('[data-board]'), r = kb?.getBoundingClientRect(); if (r) kb.scrollLeft += x > r.right - 60 ? 14 : x < r.left + 60 ? -14 : 0;
+  if (drag.card.dataset.mine) scrollBy(0, y > innerHeight - 70 ? 14 : y < 110 ? -14 : 0);
 }
 function dragEnd(drop, e) {
   if (!drag) return; clearTimeout(drag.t); const {on, g, card, col} = drag; drag = null; if (!on) return;
   document.body.classList.remove('dragging'); document.querySelectorAll('.can,.over').forEach(n => n.classList.remove('can', 'over')); card.classList.remove('lift'); g.remove();
   const eat = x => { x.preventDefault(); x.stopPropagation(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 60);
-  if (drop && col) moveCard(card.dataset.card, col.dataset.col, e);
+  if (drop && col && card.dataset.mine) moveOwn(card.dataset.mine, col.dataset.col, e);
+  else if (drop && col) moveCard(card.dataset.card, col.dataset.col, e);
 }
-document.addEventListener('pointerdown', e => { const card = e.target.closest('[data-card]'); if (!card || !maySheet() || e.button || e.target.closest('button')) return; drag = {card, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse'}; if (drag.touch) drag.t = setTimeout(() => { if (drag && !drag.on) { navigator.vibrate?.(15); dragStart(drag.x, drag.y); } }, 260); });
+document.addEventListener('pointerdown', e => { const card = e.target.closest('[data-card],[data-mine]'); if (!card || !(card.dataset.mine || maySheet()) || e.button || e.target.closest('button,.ib')) return; drag = {card, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse'}; if (drag.touch) drag.t = setTimeout(() => { if (drag && !drag.on) { navigator.vibrate?.(15); dragStart(drag.x, drag.y); } }, 260); });
 document.addEventListener('pointermove', e => { if (!drag) return; if (drag.on) return dragMove(e.clientX, e.clientY); const far = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 7; if (far && drag.touch) dragEnd(); else if (far) dragStart(e.clientX, e.clientY); });
 document.addEventListener('pointerup', e => dragEnd(1, e)); document.addEventListener('pointercancel', () => dragEnd());
-document.addEventListener('touchmove', e => { if (drag?.on) e.preventDefault(); }, {passive: false}); document.addEventListener('contextmenu', e => { if (drag) e.preventDefault(); }); document.addEventListener('dragstart', e => { if (e.target.closest?.('[data-card]')) e.preventDefault(); });
+document.addEventListener('touchmove', e => { if (drag?.on) e.preventDefault(); }, {passive: false}); document.addEventListener('contextmenu', e => { if (drag) e.preventDefault(); }); document.addEventListener('dragstart', e => { if (e.target.closest?.('[data-card],[data-mine]')) e.preventDefault(); });
 
 // ---------- calendar: what is shot, due and published on which day
 function calendar() {

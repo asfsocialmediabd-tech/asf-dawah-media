@@ -128,6 +128,7 @@ Object.assign(A, {
   dupsame: v => { U.typed['q-t'] = (U.typed['q-t'] || '').split('\n').filter(l => Core.parseLines(l)[0]?.title !== v).join('\n'); toast(T('Good. It is counted once, from the sheet.')); }, dupnew: v => { (U.d.fine ||= []).push(v); },
   notdouble: v => { const t = S.tasks.find(t => t.id === v), was = {dupOk: !!t.dupOk, notDup: !!t.notDup}; run(S.patchWork(v, {dupOk: true, notDup: true}), T('Both are counted. It will not be asked again.'), () => S.patchWork(v, was)); return 1; },
   ownDone: (v, e) => { cheer(e); const t = S.tasks.find(t => t.id === v), was = S.wasWork(t); run(S.setWork(v, true), T('Finished and counted for today'), () => S.io.update('tasks', v, was)); return 1; },
+  ownmove: (v, e) => { const [id, to] = v.split('|'); moveOwn(id, to, e); return 1; },
   delwork: v => { const t = S.tasks.find(t => t.id === v); bin('tasks', t, Core.cleanTitle(t.title), afterWork(t)); return 1; }, delown: v => { const t = S.tasks.find(t => t.id === v); bin('tasks', t, Core.cleanTitle(t.title)); return 1; },
   allkinds: () => { U.allkinds = !U.allkinds; },
   // production

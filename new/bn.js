@@ -1134,5 +1134,13 @@ const BN = {
   "Press to see them, then delete or keep each one": "চাপলে তালিকা দেখবেন, তারপর মুছুন বা রেখে দিন",
   "Double works": "ডবল কাজ",
   "No double work now.": "এখন কোনো ডবল কাজ নেই।",
-  "These are on the production sheet and also written by the member, or written twice on one day. The names are only alike, so look before you delete. Nothing is deleted by itself.": "এগুলো প্রোডাকশন শিটেও আছে আবার সদস্যও তুলেছেন, অথবা একই দিনে দুইবার তোলা। নামের মিল দেখে ধরা, তাই দেখে মুছবেন। সাইট নিজে কিছু মোছে না।"
+  "These are on the production sheet and also written by the member, or written twice on one day. The names are only alike, so look before you delete. Nothing is deleted by itself.": "এগুলো প্রোডাকশন শিটেও আছে আবার সদস্যও তুলেছেন, অথবা একই দিনে দুইবার তোলা। নামের মিল দেখে ধরা, তাই দেখে মুছবেন। সাইট নিজে কিছু মোছে না।",
+  "Finished": "শেষ",
+  "Finished today": "আজ শেষ",
+  "Start": "শুরু করুন",
+  "Set to pending": "পেন্ডিং করুন",
+  "Now in “Running”": "“চলছে”-তে রাখা হলো",
+  "Now in “Pending”": "“পেন্ডিং”-এ রাখা হলো",
+  "Drag a finished work here, or press its round button. It is counted and goes to “Today” above.": "শেষ হলে কাজটা টেনে এখানে আনুন, অথবা গোল বোতামে চাপ দিন। কাজটা গোনা হবে আর উপরের “আজ” ঘরে চলে যাবে।",
+  "Production works are moved only by those who run production.": "প্রোডাকশনের কাজ শুধু প্রোডাকশনের দায়িত্বে যাঁরা আছেন, তাঁরা সরান।"
 };
