@@ -28,9 +28,12 @@ function calm(on) {
 setInterval(() => { if (navigator.onLine && !document.hidden && !S.loaded.settings) calm(true); }, 12e3);
 
 // The production sheet is always live and holds every production. All other works come from what this browser kept, plus what changed since.
-// `new` holds those changes, so it goes last.
+// `new` holds those changes; `here` holds what this browser wrote and the server has not confirmed yet, so it goes last.
 const tasks = name => list => { parts[name] = new Map((name === 'production' ? list : list.filter(t => t.isPipeline !== true)).map(({touched, ...t}) => [t.id, t])); merge(); };
-const merge = () => { const all = new Map(), {new: fresh, ...rest} = parts; [...Object.values(rest), fresh].forEach(m => m?.forEach((t, id) => all.set(id, t))); S.tasks = [...all.values()]; };
+const merge = () => { const all = new Map(), {new: fresh, here, ...rest} = parts; [...Object.values(rest), fresh, here].forEach(m => m?.forEach((t, id) => all.set(id, t))); S.tasks = [...all.values()]; };
+const hold = (id, x) => { const {touched, ...t} = x; (parts.here ||= new Map()).set(id, {...t, id}); merge(); S.changed(); }, drop = id => { Object.values(parts).forEach(m => m.delete(id)); merge(); S.changed(); };
+// The question for `touched` does not answer with writes that still wait for the server, so they are put in by hand, and taken back when refused.
+const mineNow = (list, p) => { list.forEach(([id, x]) => hold(id, x)); p.catch(() => { list.forEach(([id]) => parts.here?.delete(id)); merge(); S.changed(); }); return p; };
 const rowsOf = s => s.docs.map(d => ({...d.data(), id: d.id})), nap = ms => new Promise(f => setTimeout(f, ms));
 const KEEP = 3 * 864e5; // after three days everything is read once more
 let check = async () => true; // false: something was missing here and has now been read again
@@ -51,13 +54,18 @@ async function works() {
       again = Date.now(); await (first ? full() : read(F.getDocsFromServer, ks)); first = false; return false; } finally { busy = null; }
   })();
   let kept = ''; try { kept = localStorage.getItem(key) || ''; } catch {}
-  try { if (kept.slice(0, 7) !== from || Date.now() - kept.slice(7) > KEEP) await full(); else await read(F.getDocsFromCache); }
-  catch (e) { console.warn('works', e.code); if (FULL.includes(e.code) && navigator.onLine) calm(true); await read(F.getDocsFromCache).catch(() => {}); first = true; }
-  if (!on()) return; if (last) ready();
-  let live = !!last;
+  // What this browser kept is shown at once. A full reading goes on beside it, and may take long when the database refuses.
+  await read(F.getDocsFromCache).catch(() => {}); if (!on()) return;
+  const due = kept.slice(0, 7) !== from || Date.now() - kept.slice(7) > KEEP; let live = false;
+  const whole = due ? full().then(() => { if (on()) ready(); return true; }, e => { console.warn('works', e.code); if (FULL.includes(e.code) && navigator.onLine) calm(true); first = true; return false; }) : Promise.resolve(false);
+  if (due && !S.tasks.some(t => !t.isPipeline)) await Promise.race([whole, nap(8000)]); if (!on()) return;
   subs.push(F.onSnapshot(F.query(col('tasks'), F.where('touched', '>', F.Timestamp.fromMillis(Math.max(0, since - 6e4)))), {includeMetadataChanges: true}, s => {
-    const l = s.docChanges(); if (l.length) { l.forEach(c => { if (c.type === 'removed') Object.values(parts).forEach(m => m.delete(c.doc.id)); }); tasks('new')(rowsOf(s)); S.changed(); }
-    if (s.metadata.fromCache) live = false; else if (!live) { live = true; check().then(ready, e => { live = false; console.warn('works', e.code); }); }
+    const l = s.docChanges(); if (l.length) {
+      // gone from the answer: deleted, or written again in this browser and still waiting for the server
+      l.forEach(({type, doc}) => { if (type !== 'removed') { if (!doc.metadata.hasPendingWrites) parts.here?.delete(doc.id); } else F.getDocFromCache(doc.ref).then(d => { if (on()) d.exists() ? hold(doc.id, d.data()) : drop(doc.id); }, () => { if (on()) drop(doc.id); }); });
+      tasks('new')(rowsOf(s)); S.changed();
+    }
+    if (s.metadata.fromCache) live = false; else if (!live) { live = true; whole.then(ok => ok && !again && Date.now() - last < 6e4 || check()).then(ready, e => { live = false; console.warn('works', e.code); }); }
   }, e => { console.warn('works', e.code); if (FULL.includes(e.code)) calm(true); }));
 }
 
@@ -177,9 +185,9 @@ const sort = o => o && typeof o === 'object' && !Array.isArray(o) ? Object.fromE
 const mark = () => ({touched: F.serverTimestamp()}), small = (n, x) => n === 'tasks' && x && x.isPipeline !== true;
 S.io = {
   DEL: F.deleteField(),
-  create: async (n, data, id) => { const r = id ? ref(n, id) : F.doc(col(n)); await settle(F.setDoc(r, small(n, data) ? {...data, ...mark()} : data)); return r.id; },
-  createMany: async (n, list) => { const b = F.writeBatch(db), ids = list.map(d => { const r = F.doc(col(n)); b.set(r, small(n, d) ? {...d, ...mark()} : d); return r.id; }); await settle(b.commit()); return ids; },
-  update: (n, id, up) => { if (n === 'tasks') for (const [k, m] of Object.entries(parts)) if (/^m\d/.test(k) && m.has(id)) m.set(id, apply(m.get(id), up)); /* months read once do not update by themselves */ return settle(F.updateDoc(ref(n, id), small(n, S.tasks.find(t => t.id === id)) ? {...up, ...mark()} : up)); },
+  create: async (n, data, id) => { const r = id ? ref(n, id) : F.doc(col(n)); await settle(small(n, data) ? mineNow([[r.id, data]], F.setDoc(r, {...data, ...mark()})) : F.setDoc(r, data)); return r.id; },
+  createMany: async (n, list) => { const b = F.writeBatch(db), ids = list.map(d => { const r = F.doc(col(n)); b.set(r, small(n, d) ? {...d, ...mark()} : d); return r.id; }), l = list.map((d, i) => [ids[i], d]).filter(x => small(n, x[1])); await settle(l.length ? mineNow(l, b.commit()) : b.commit()); return ids; },
+  update: (n, id, up) => { if (n === 'tasks') for (const [k, m] of Object.entries(parts)) if (/^m\d/.test(k) && m.has(id)) m.set(id, apply(m.get(id), up)); /* months read once do not update by themselves */ const t = S.tasks.find(t => t.id === id); return settle(small(n, t) ? mineNow([[id, apply(t, up)]], F.updateDoc(ref(n, id), {...up, ...mark()})) : F.updateDoc(ref(n, id), up)); },
   move: async (n, id, title) => {
     let d = await F.getDoc(ref(n, id)); if (!d.exists()) return;
     if (small(n, d.data())) { await settle(F.updateDoc(ref(n, id), mark())); d = await F.getDoc(ref(n, id)); } // open pages elsewhere then see it go; the bin takes it exactly as it stands
