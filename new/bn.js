@@ -259,7 +259,7 @@ const BN = {
   "New work": "নতুন কাজ",
   "YouTube or Facebook link": "YouTube বা Facebook লিংক",
   "List": "তালিকা",
-  "New videos of the two YouTube channels join this list by themselves, and those with many views are marked as popular. The star changes the mark by hand. Nothing here is counted as anybody’s work.": "দুই ইউটিউব চ্যানেলের নতুন ভিডিও এখানে নিজে থেকেই যোগ হয়, আর বেশি ভিউ হলে “জনপ্রিয়” চিহ্ন পায়। তারা চেপে চিহ্নটি নিজেও বদলানো যায়। এখানকার কিছুই কারও কাজের হিসাবে গোনা হয় না।",
+  "New videos of Shaikh Ahmadullah’s YouTube channel join this list by themselves, and those with many views are marked as popular. The star changes the mark by hand. Nothing here is counted as anybody’s work.": "শায়খ আহমাদুল্লাহর ইউটিউব চ্যানেলের নতুন ভিডিও এখানে নিজে থেকেই যোগ হয়, আর বেশি ভিউ হলে “জনপ্রিয়” চিহ্ন পায়। তারা চেপে চিহ্নটি নিজেও বদলানো যায়। এখানকার কিছুই কারও কাজের হিসাবে গোনা হয় না।",
   "Not shown on the page": "পাতায় দেখানো হচ্ছে না",
   "Taken off the page": "পাতা থেকে সরানো হয়েছে",
   "Back on the page": "আবার পাতায় দেখা যাচ্ছে",
