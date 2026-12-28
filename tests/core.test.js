@@ -194,3 +194,9 @@ test('a work of several days shows on the days between, and is still counted onc
   const dated = pr({stageDone: {s1: {at: '2026-12-23', by: 'a'}}}); assert.deepEqual(days([dated]), [21, 22, 23]); assert.deepEqual(days([dated], 'b'), [23, 24, 25, 26, 27]); assert.deepEqual(days([pr({stageDone: {s2: {at: '2026-12-25'}}})], 'b'), [21, 22, 23, 24, 25]);
   assert.deepEqual(C.mine(rows([own({start: '2026-12-17'})]), [], 'a', '2026-12', '2026-12-21', () => null, '2026-12-15').empty, ['2026-12-15', '2026-12-16']);
 });
+
+test('double works: on the sheet too, or twice on one day; only the super admin takes one off the list', () => {
+  const on = '2026-12-10', o = (id, title, x) => ({id, uid: 'a', title, category: 'শর্টস', status: 'Completed', date: on, month: '2026-12', quantity: 1, createdAt: on + id, ...x}), p = proj({id: 'p', title: 'নদীর ওপারে নাটিকা', date: on});
+  const l = [p, o('1', 'নদীর ওপারে নাটিকা এডিট', {notDup: true}), o('2', 'এক কাজ'), o('3', 'এক  কাজ'), o('4', 'এক কাজ', {date: '2026-12-11'}), o('5', 'এক কাজ', {uid: 'b'}), o('6', 'নদীর ওপারে নাটিকা', {dupOk: true})];
+  assert.deepEqual(C.doubled(l, users).map(x => x.t.id + x.hit.how).sort(), ['1like', '3twice']);
+});

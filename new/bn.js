@@ -1124,5 +1124,15 @@ const BN = {
   "The earning goes to the first line of the box {0}. On this site only the super admin and the Media Director see it.": "আয়ের হিসাব {0} ঘরের প্রথম লাইনে যাবে। এই সাইটে শুধু সুপার অ্যাডমিন ও মিডিয়া ডিরেক্টর এটি দেখেন।",
   "The online earning is not written yet.": "অনলাইন আয় এখনও লেখা হয়নি।",
   "Write only a number": "শুধু সংখ্যা লিখুন",
-  "Whole month": "পুরো মাস"
+  "Whole month": "পুরো মাস",
+  "Different work": "আলাদা কাজ",
+  "Written twice on the same day": "একই দিনে দুইবার তোলা",
+  "May be double": "ডবল হতে পারে",
+  "If it is the same work, delete it here. The other one stays.": "একই কাজ হলে এখান থেকে মুছুন। অন্যটি থেকে যাবে।",
+  "Both are counted. It will not be asked again.": "দুটোই গোনা হবে। আর দেখানো হবে না।",
+  "{0} may be double": "{0} ডবল মনে হচ্ছে",
+  "Press to see them, then delete or keep each one": "চাপলে তালিকা দেখবেন, তারপর মুছুন বা রেখে দিন",
+  "Double works": "ডবল কাজ",
+  "No double work now.": "এখন কোনো ডবল কাজ নেই।",
+  "These are on the production sheet and also written by the member, or written twice on one day. The names are only alike, so look before you delete. Nothing is deleted by itself.": "এগুলো প্রোডাকশন শিটেও আছে আবার সদস্যও তুলেছেন, অথবা একই দিনে দুইবার তোলা। নামের মিল দেখে ধরা, তাই দেখে মুছবেন। সাইট নিজে কিছু মোছে না।"
 };

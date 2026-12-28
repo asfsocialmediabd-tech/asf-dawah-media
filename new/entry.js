@@ -27,8 +27,3 @@ function entryMeta() {
 function entry(open) {
   return H`<form class="qe" data-f="add"><div class="q1"><textarea id="q-t" rows="1" class="grow" placeholder="${esc(txt('work.ask'))}" aria-label="${esc(txt('work.ask'))}" enterkeyhint="done"></textarea><button class="b p lg">${ic('plus')}Add</button></div><div id="q-m">${entryMeta()}</div>${open ? H`<small>Many works at once? Paste them, one on each line. A number at the end, as in “Photocard x3”, sets the quantity.</small>` : ''}</form>`;
 }
-// The sheet row came after the person's own entry and the names are only close: ask once.
-function twins() {
-  const from = Core.addDays(today(), -45), l = S.tasks.filter(t => !t.isPipeline && !t.notDup && t.uid === S.me.id && (t.date || '') >= from).map(t => ({t, hit: Core.onSheet(t.title, S.me.id, S.tasks, S.users, t.date)})).filter(x => x.hit?.how === 'like').slice(0, 2);
-  return l.map(({t, hit}) => H`<div class="dup" data-k="d${t.id}"><p>${T('The production sheet has “{0}” in your name. Is “{1}” the same work?', esc(ttlOf(hit.t)), esc(Core.cleanTitle(t.title)))}</p><button class="b" data-a="twinsame" data-v="${t.id}">Yes, the same</button><button class="b p" data-a="twinnew" data-v="${t.id}">No, different work</button></div>`).join('');
-}
