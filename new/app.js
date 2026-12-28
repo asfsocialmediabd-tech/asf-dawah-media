@@ -126,7 +126,7 @@ Object.assign(A, {
   pick: v => { U.pick = U.pick === v ? '' : v; }, cat: v => { Object.assign(U.d, {cat: v, catSet: 1}); U.pick = ''; }, qty: v => { const l = lines(); U.d.qty = Math.min(999, Math.max(1, (l[0]?.qty || U.d.qty) + +v)); if (l.length === 1) { U.typed['q-t'] = l[0].title; } }, date: v => { Object.assign(U.d, {date: v, dateSet: 1}); U.pick = ''; }, flip: () => { const l = lines(), done = (l[0]?.status || U.d.status) === 'Completed'; U.d.status = done ? 'Ongoing' : 'Completed'; if (l.length === 1) U.typed['q-t'] = l[0].title + (l[0].qty > 1 ? ` x${l[0].qty}` : ''); },
   plat: v => { const now = U.d.platSet ? U.d.plat : lines()[0]?.plat || []; U.d.plat = toggle(now, v); U.d.platSet = 1; }, eplat: v => U.e.plat = toggle(U.e.plat, v),
   dupsame: v => { U.typed['q-t'] = (U.typed['q-t'] || '').split('\n').filter(l => Core.parseLines(l)[0]?.title !== v).join('\n'); toast(T('Good. It is counted once, from the sheet.')); }, dupnew: v => { (U.d.fine ||= []).push(v); },
-  twinsame: v => { const t = S.tasks.find(t => t.id === v); bin('tasks', t, Core.cleanTitle(t.title)); return 1; }, twinnew: v => { run(S.patchWork(v, {notDup: true}), T('Both are counted'), () => S.patchWork(v, {notDup: false})); return 1; },
+  notdouble: v => { const t = S.tasks.find(t => t.id === v), was = {dupOk: !!t.dupOk, notDup: !!t.notDup}; run(S.patchWork(v, {dupOk: true, notDup: true}), T('Both are counted. It will not be asked again.'), () => S.patchWork(v, was)); return 1; },
   ownDone: (v, e) => { cheer(e); const t = S.tasks.find(t => t.id === v), was = S.wasWork(t); run(S.setWork(v, true), T('Finished and counted for today'), () => S.io.update('tasks', v, was)); return 1; },
   delwork: v => { const t = S.tasks.find(t => t.id === v); bin('tasks', t, Core.cleanTitle(t.title), afterWork(t)); return 1; }, delown: v => { const t = S.tasks.find(t => t.id === v); bin('tasks', t, Core.cleanTitle(t.title)); return 1; },
   allkinds: () => { U.allkinds = !U.allkinds; },
@@ -329,6 +329,8 @@ function arrive() {
   if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.dy = null; U.hist = null; U.play = U.big = U.why = U.pe = U.me = ''; U.allnotes = 0; where = location.hash; }
   U.d = fresh(p === 'add' && Core.isDate(id) && id <= today() ? id : today()); if (p === 'edit') U.e = {}; U.sel = []; U.more = 0; U.pick = ''; U.paste = 0;
   if (p === 'notices' && S.isIn) { keep('dm-due', dueKey()); U.fresh = new Set(S.notices.filter(n => !n.seen).map(n => n.id)); S.readNotices().catch(() => {}); }
+  // double works are looked for in the whole last year, so the older months are read when the list is opened
+  if (S.isSuper && (p === 'notices' || (p === 'admin' && id === 'doubles'))) { dupLook(); if (p === 'admin') for (let i = 3; i < 12; i++) S.io.loadMonth(Core.addMonths(today().slice(0, 7), -i)); }
   if (p !== 'home') Sound.quiet(); if (!['home', 'works', 'team', 'login', 'signup', 'forgot', 'video'].includes(p)) U.live = 0;
   const draw = () => { render(1); try { history.replaceState({in: inside}, ''); } catch {} if (!backToSheet(from)) scrollTo(0, 0); };
   document.startViewTransition && !calm.matches && !document.hidden ? document.startViewTransition(draw).ready.catch(() => {}) : draw();

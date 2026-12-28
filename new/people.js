@@ -30,10 +30,18 @@ V.member = x => {
 
 // For those who look after others: what this member wrote although it is on the production sheet in their name too.
 const fixBtns = id => H`<a class="ib noprint" href="#edit-${id}" aria-label="Correct">${ic('edit')}</a><button class="ib noprint" data-a="delown" data-v="${id}" aria-label="Delete">${ic('del')}</button>`;
-function alsoSheet(uid, ym) {
-  const l = S.tasks.filter(t => !t.isPipeline && !t.notDup && t.uid === uid && Core.month(t) === ym).map(t => ({t, hit: Core.onSheet(t.title, uid, S.tasks, S.users, t.date)})).filter(x => x.hit); if (!l.length) return '';
-  return H`<section class="panel need noprint"><div class="row sp"><h2>Also on the production sheet</h2><small>${nf(l.length)}</small></div><p class="m">The member wrote these, and the production sheet has them in the same name. If it is the same work, delete this one. The one on the sheet stays.</p><ul>${l.map(({t, hit}) => `<li class="log" data-k="x${t.id}"><span><b>${esc(Core.cleanTitle(t.title))}</b><br><small>${Core.day(t.date)} · ${T('On the sheet: {0}', `<a href="#project-${hit.t.id}">${esc(ttlOf(hit.t))}</a>`)}${hit.how === 'same' ? ` · ${T('already counted only once')}` : ''}</small></span><span class="row nw">${fixBtns(t.id)}</span></li>`).join('')}</ul></section>`;
+// The super admin says for good that it is a different work, or deletes the member's entry; both can be taken back.
+function dupRow({t, hit}, who) {
+  const role = hit.how === 'twice' ? '' : Core.stages(hit.t, S.users).filter(s => s.uids.includes(t.uid)).map(s => Core.show(s.col)).join(', '), once = !S.rows.some(r => r.id === t.id);
+  return `<li class="log dupr" data-k="x${t.id}"><span>${who ? `<a class="by" href="#${mURL(t.uid, 'work', Core.month(t))}">${esc(nameOf(t.uid))}</a>` : ''}<b>${esc(Core.cleanTitle(t.title))}</b>${many({qty: Core.qty(t)})}<br><small>${Core.day(t.date)} · ${esc(Core.show(Core.kindOf(t, cats())))}</small><br><small>${hit.how === 'twice' ? T('Written twice on the same day') : T('On the sheet: {0}', `<a href="#project-${hit.t.id}">${esc(ttlOf(hit.t))}</a>${role ? ` (${esc(role)})` : ''}`)}${once ? ` · ${T('already counted only once')}` : ''}</small></span><span class="row nw noprint">${S.isSuper ? H`<button class="b red" data-a="delown" data-v="${t.id}">${T('Delete')}</button><button class="b" data-a="notdouble" data-v="${t.id}">Different work</button>` : fixBtns(t.id)}</span></li>`;
 }
+function alsoSheet(uid, ym) {
+  const l = S.doubles().filter(({t}) => t.uid === uid && Core.month(t) === ym); if (!l.length) return '';
+  return H`<section class="panel need noprint"><div class="row sp"><h2>May be double</h2><small>${nf(l.length)}</small></div><p class="m">If it is the same work, delete it here. The other one stays.</p><ul>${l.map(x => dupRow(x)).join('')}</ul></section>`;
+}
+// The bell of the super admin tells of them in one line. It counts as new while there is one that was not there at the last look.
+const dupSeen = () => new Set((keep('dm-dup') || '').split(',')), dupNew = () => { if (!S.isSuper) return 0; const had = dupSeen(); return S.doubles().some(x => !had.has(x.t.id)) ? 1 : 0; };
+const dupLook = () => { if (S.isSuper) keep('dm-dup', S.doubles().map(x => x.t.id).join()); };
 
 // ---------- the long list: everything one member did in a month, or only one day or one category of it
 V.memberwork = x => {
@@ -135,7 +143,7 @@ V.approvals = () => { const l = newestFirst(waiting()); return H`${back('work', 
 V.work = () => {
   const me = S.me.id, now = today(), ym = now.slice(0, 7), list = hand(me).sort((a, b) => (a.due && a.due < now ? 0 : 1) - (b.due && b.due < now ? 0 : 1)), ap = newestFirst(waiting()), mine = S.rows.filter(r => r.uid === me && r.done), day = mine.filter(r => r.date === now), o = openOf(me), total = S.month(ym).members[me]?.total || 0, prev = S.month(Core.addMonths(ym, -1)).members[me]?.total || 0, backs = sentBack(me), up = comingUp(me), fresh = notesOf(me).filter(n => !n.read);
   const box = (h, body, x = '', c = '') => `<section class="panel ${c}"><div class="row sp"><h2>${h}</h2>${x}</div>${body}</section>`;
-  return H`<div class="hi1 row sp"><div><p>${Core.weekday(now)}, ${Core.day(now)}</p><h1>${esc(txt('work.hi'))}, ${esc(first(me))}</h1></div>${repBtn()}</div><div class="mywork"><div class="stack g20">${entry()}${dayCard()}${twins()}
+  return H`<div class="hi1 row sp"><div><p>${Core.weekday(now)}, ${Core.day(now)}</p><h1>${esc(txt('work.hi'))}, ${esc(first(me))}</h1></div>${repBtn()}</div><div class="mywork"><div class="stack g20">${entry()}${dayCard()}
 ${box(T('Today'), `<ul>${day.map(todayRow).join('') || H`<li class="m pad">Today’s work is not added yet.</li>`}</ul>`, `<span class="tag">${T('{0} added', N(Core.sum(day), 'work'))}</span>`)}
 ${list.length ? box(T('In your hands'), `<ul>${list.map(handRow).join('')}</ul>`, `<small>${nf(list.length)}</small>`) : ''}
 ${ap.length ? box(T('Needs your approval'), `<ul>${ap.slice(0, 3).map(apRow).join('')}</ul>${ap.length > 3 ? `<a class="b" href="#approvals">${T('See all ({0})', nf(ap.length))}</a>` : ''}`, '', 'need') : ''}

@@ -249,6 +249,18 @@ const Core = (() => {
     }
     return like;
   }
+  // Works that seem to stand twice: a person's own entry that is on the sheet in their name too, or that they wrote twice on one day
+  // (`how` is then 'twice' and `t` the first one). A member's own word that it is different (notDup) does not take it from this list;
+  // only the super admin's does (dupOk). Newest first.
+  function doubled(tasks, users) {
+    const sheet = new Map(), firsts = new Map(), out = [];
+    for (const t of tasks) if (t.isPipeline) for (const u of new Set(stages(t, users).flatMap(s => s.uids))) (sheet.get(u) || sheet.set(u, []).get(u)).push(t);
+    for (const t of tasks.filter(t => !t.isPipeline).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))) {
+      const k = [t.uid, t.date, norm(t.title)].join('|'), had = norm(t.title) && firsts.get(k); if (!had) firsts.set(k, t); if (t.dupOk) continue;
+      const hit = onSheet(t.title, t.uid, sheet.get(t.uid) || [], users, t.date) || (had && {how: 'twice', t: had}); if (hit) out.push({t, hit});
+    }
+    return out.sort((a, b) => (b.t.date || '').localeCompare(a.t.date || ''));
+  }
   const sum = rows => rows.reduce((n, r) => n + r.qty, 0);
   // {total, cats: {category: n}, days: {day: n}, members: {uid: {total, cats, days}}} for one month.
   // Everyone on a production gets it on their own count; the team's total has it once, under the production's own category.
@@ -520,6 +532,6 @@ const Core = (() => {
   }
   const youtube = u => String(u || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i)?.[1] || '';
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, monthShort, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, monthShort, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, doubled, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickOf, KPIS, kpiOf, report, parseLines, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

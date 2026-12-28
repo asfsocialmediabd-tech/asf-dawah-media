@@ -67,7 +67,7 @@ function route() {
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 const langBtn = () => `<button class="ib lg" data-a="lang" aria-label="${Lang.now === 'en' ? 'বাংলায় দেখুন' : 'View in English'}" title="${Lang.now === 'en' ? 'বাংলায় দেখুন' : 'View in English'}">${Lang.now === 'en' ? 'বাংলা' : 'English'}</button>`;
 const themeBtn = () => { const d = isDark(), n = d ? T('Day mode') : T('Night mode'); return `<button class="day" data-a="theme" role="switch" aria-checked="${d}" aria-label="${n}" title="${n}"><span>${ic(d ? 'moon' : 'sun')}</span></button>`; };
-const news = () => S.notices.filter(n => !n.seen).length + dueNew();
+const news = () => S.notices.filter(n => !n.seen).length + dueNew() + dupNew();
 const bell = () => S.isIn ? `<a class="ib bell" href="#notices" aria-label="${T('Notifications')}">${ic('bell')}${news() ? `<b>${nf(news())}</b>` : ''}</a>` : '';
 const topbar = () => {
   const hide = S.settings.menuHide, on = route().p, links = MENU.filter(k => !hide.includes(k)).map(k => `<a href="#${k}" ${k === (PARENT[on] || on) ? 'aria-current="page"' : ''}>${tx('menu.' + k)}</a>`).join('') + S.settings.menuLinks.filter(l => Core.link(l.url)).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(Core.show(l.name))}</a>`).join('');
