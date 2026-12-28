@@ -132,7 +132,6 @@ function comingUp(uid) {
   const now = today(), l = S.prods.filter(t => t.shootingDate >= now && Core.phase(t) !== 'published' && (t.plan?.who?.includes(uid) || (!t.plan && crewHas(t, uid)))).map(t => ({date: t.shootingDate, time: t.plan?.time || '', n: ttlOf(t), k: 'Shooting', place: t.plan?.place || '', h: 'project-' + t.id}));
   return [...l, ...S.meetings.filter(m => (m.date || '') >= now).map(m => ({date: m.date, time: m.time || '', n: m.title || T('Meeting'), k: 'Meeting', place: m.place || ''}))].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 6);
 }
-const todayRow = r => r.stage ? logRow(r) : H`<li class="trow" data-k="l${r.id}"><textarea class="cell grow" rows="1" id="t-${r.id}" data-own="${r.id}|title" aria-label="Name of the work">${esc(r.title)}</textarea><div class="row nw"><select class="ic" data-rowcat="${r.id}" aria-label="Category">${ownOpts(r.cat)}</select><span class="step"><button data-a="ownqty" data-v="${r.id}|-1" aria-label="One less" ${r.qty < 2 ? 'disabled' : ''}>−</button><output>${nf(r.qty)}</output><button data-a="ownqty" data-v="${r.id}|1" aria-label="One more">+</button></span><a class="ib" href="#edit-${r.id}" aria-label="Correct">${ic('edit')}</a><button class="ib" data-a="delwork" data-v="${r.id}" aria-label="Delete">${ic('del')}</button></div></li>`;
 // Works in hand, in three places. A member moves only their own entries; a production work is shown, and moved on the board.
 function handRow(x) {
   const late = x.stage && Core.isDate(x.due) && x.due < today(), quiet = leaveReady() && Core.silent(x, S.still(x.id), today()), r = late && whyOf(S.me.id, x.id), to = x.state === 'wait' ? 'run' : 'wait';
@@ -151,7 +150,7 @@ V.work = () => {
   const me = S.me.id, now = today(), ym = now.slice(0, 7), list = hand(me).sort((a, b) => (a.due && a.due < now ? 0 : 1) - (b.due && b.due < now ? 0 : 1)), ap = newestFirst(waiting()), mine = S.rows.filter(r => r.uid === me && r.done), day = mine.filter(r => r.date === now), o = openOf(me), total = S.month(ym).members[me]?.total || 0, prev = S.month(Core.addMonths(ym, -1)).members[me]?.total || 0, backs = sentBack(me), up = comingUp(me), fresh = notesOf(me).filter(n => !n.read);
   const box = (h, body, x = '', c = '') => `<section class="panel ${c}"><div class="row sp"><h2>${h}</h2>${x}</div>${body}</section>`;
   return H`<div class="hi1 row sp"><div><p>${Core.weekday(now)}, ${Core.day(now)}</p><h1>${esc(txt('work.hi'))}, ${esc(first(me))}</h1></div>${repBtn()}</div><div class="mywork"><div class="stack g20">${entry()}${dayCard()}
-${box(T('Today'), `<ul>${day.map(todayRow).join('') || H`<li class="m pad">Today’s work is not added yet.</li>`}</ul>`, `<span class="tag">${T('{0} added', N(Core.sum(day), 'work'))}</span>`)}
+${box(T('What you added today'), `<ul>${day.map(logRow).join('') || H`<li class="m pad">Nothing yet. Write your work in the box above and press “Add”.</li>`}</ul>`, `<span class="tag">${T('{0} added', N(Core.sum(day), 'work'))}</span>`)}
 ${list.length ? box(T('In your hands'), handBoard(list, Core.sum(day)), `<small>${nf(list.length)}</small>`) : ''}
 ${ap.length ? box(T('Needs your approval'), `<ul>${ap.slice(0, 3).map(apRow).join('')}</ul>${ap.length > 3 ? `<a class="b" href="#approvals">${T('See all ({0})', nf(ap.length))}</a>` : ''}`, '', 'need') : ''}
 ${backs.length ? box(T('Sent back for correction'), `<ul>${backs.map(t => H`<li class="hrow"><div><b>${esc(ttlOf(t))}</b><small>${esc(backOf(t).reason)}</small></div><a class="b" href="#project-${t.id}">Open</a></li>`).join('')}</ul>`) : ''}</div>
@@ -165,6 +164,7 @@ Object.assign(A, {
   ft: v => { U.ft = v; U.play = ''; }, sk: v => { U.sk = v; U.big = U.photo = ''; }, piece: v => { const p = S.shows.find(s => s.id === v); if (kindOf(p) !== 'video') { openPiece(p); return 1; } if (CONFIG.demo) { toast(T('On the real site the video plays here')); return 1; } if (!Core.youtube(p.link)) { open(Core.link(p.link), '_blank', 'noopener'); return 1; } U.play = v; },
   nk: v => { U.nk = v; }, allnotes: () => { U.allnotes = 1; }, why: v => { U.why = v; U.typed = {}; },
   readnote: (v, e) => { if (S.recs.find(n => n.id === v)?.kind === 'praise') cheer(e); run(S.readNote(v), T('Thank you')); return 1; }, dropnote: v => { const {id, ...x} = S.recs.find(n => n.id === v); run(S.dropNote(v), T('Deleted'), () => S.io.create('memberNotes', x, id)); return 1; },
+  fixrow: v => { U.fix = v; },
   ownqty: v => { const [id, n] = v.split('|'), t = S.tasks.find(t => t.id === id); run(S.patchWork(id, {quantity: Math.max(1, Math.min(999, Core.qty(t) + +n))}), ''); return 1; }
 });
 Object.assign(F, {
