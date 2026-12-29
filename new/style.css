@@ -468,6 +468,7 @@ footer .wrap{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px;padding
 .hrow{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-block:10px}.hrow>div:first-child{flex:1 1 220px}.hrow b{overflow-wrap:anywhere}.hrow small{display:block}.hrow>.whyf{flex-basis:100%}.hrow.lt{color:inherit}.need{border-color:var(--gold)}.board{background:var(--ambb);border-color:transparent}
 
 /* ---- equipment */
+#gi-kb[hidden]{display:none}
 .gears{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px}.gears>*{display:flex;gap:14px;align-items:center;text-align:start;color:inherit;text-decoration:none;border:1px solid var(--line);border-radius:16px;padding:10px 14px 10px 10px;background:var(--card)}.gears>*:hover{border-color:var(--g)}.gears>*>span:nth-child(2){flex:1}.gears small{display:block}
 .gp{flex:none;width:64px;height:64px;border-radius:12px;background:var(--soft);display:grid;place-items:center;overflow:hidden;color:var(--mut)}.gp img{width:100%;height:100%;object-fit:cover}.gp.xl{width:130px;height:130px}.gp.xl svg{width:44px;height:44px}
 .pickg [aria-pressed=true]{border-color:var(--g);background:var(--gb)}.pickg i{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);flex:none}.pickg [aria-pressed=true] i{background:var(--g);border-color:var(--g)}

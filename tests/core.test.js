@@ -215,3 +215,7 @@ test('Published Work: shorts are marked, whatever category or star they have', (
   const l = C.published([{id: 'm', title: 'm', url: u('three'), category: 'নাটিকা', star: true, popular: true}, {id: 'n', title: 'n', url: 'https://www.youtube.com/shorts/abcdefghijk', category: 'নাটিকা'}, {id: 'o', title: 'o', url: 'https://fb.com/x', category: 'শর্টস'}, {id: 'p', title: 'p', url: 'https://fb.com/y', category: 'লেকচার'}], [v('one', 'long'), v('two', 'short'), v('three', 'short')], list);
   assert.deepEqual(l.filter(w => w.short).map(w => w.id).sort(), ['m', 'n', 'o', 'yt-twoxxxxxxxx']);
 });
+test('kinds of equipment: one name in both languages, and people may write their own', () => {
+  assert.equal(C.gearKind('ক্যামেরা'), 'Camera'); assert.equal(C.gearKind(' camera '), 'Camera'); assert.equal(C.gearKind('মেমোরি  কার্ড'), 'মেমোরি কার্ড'); assert.equal(C.gearKind(undefined), '');
+  assert.deepEqual(C.gearKinds([...C.GEAR, 'ক্যামেরা', '', 'Tripod head', 'tripod head']), [...C.GEAR, 'Tripod head']);
+});

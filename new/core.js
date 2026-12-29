@@ -49,6 +49,10 @@ const Core = (() => {
     return String(n ?? '');
   };
   const show = n => nameIn(isBn() ? 'bn' : 'en', n);
+  // Kinds of equipment. People also write their own, in either language: "ক্যামেরা" and "camera" are the kind Camera, once.
+  const GEAR = ['Camera', 'Stand', 'Light', 'Drone', 'Lens', 'Microphone'];
+  const gearKind = (x, more = []) => { const k = same(x), low = k.toLowerCase(); return [...GEAR, 'Gimbal', 'Sound', 'Battery', ...more].find(n => [n, nameIn('en', n), nameIn('bn', n)].some(y => same(y).toLowerCase() === low)) || k; };
+  const gearKinds = list => list.reduce((l, x) => { const k = gearKind(x, l); return k && !l.includes(k) ? [...l, k] : l; }, []);
   // a name that has no version in this language yet
   const lacks = (lang, n) => { const v = nameIn(lang, n); return lang === 'en' ? /[\u0980-\u09FF]/.test(v) : !/[\u0980-\u09FF]/.test(v); };
   // the order in which a production is really made, used for the board
@@ -547,6 +551,6 @@ const Core = (() => {
     return out.map(w => by.get(youtube(w.url))?.k === 'short' || /youtube\.com\/shorts\//i.test(w.url || '') || same(category(w.category, cats)) === same('শর্টস') ? {...w, short: true} : w).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {OPEN, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, monthShort, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, doubled, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickOf, KPIS, kpiOf, report, parseLines, published, tubeCat, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {OPEN, GEAR, gearKind, gearKinds, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, monthShort, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, doubled, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickOf, KPIS, kpiOf, report, parseLines, published, tubeCat, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;
