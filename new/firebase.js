@@ -51,7 +51,8 @@ async function works() {
   const odd = async () => { const c = await Promise.all(names.map(k => F.getCountFromServer(asks[k]))); return names.filter((k, i) => c[i].data().count !== S.tasks.filter(has[k]).length); };
   check = () => busy ||= (async () => {
     try { while (on() && !S.loaded.production) await nap(200); if (!on() || !(await odd()).length) return true; await nap(2500); const ks = on() ? await odd() : []; if (!ks.length || Date.now() - again < 6e5) return true;
-      again = Date.now(); await (first ? full() : read(F.getDocsFromServer, ks)); first = false; return false; } finally { busy = null; }
+      await (first ? full() : read(F.getDocsFromServer, ks)); first = false; again = Date.now(); return false; } // only a reading that came through counts
+    finally { busy = null; }
   })();
   let kept = ''; try { kept = localStorage.getItem(key) || ''; } catch {}
   // What this browser kept is shown at once. A full reading goes on beside it, and may take long when the database refuses.
@@ -59,13 +60,16 @@ async function works() {
   const due = kept.slice(0, 7) !== from || Date.now() - kept.slice(7) > KEEP; let live = false;
   const whole = due ? full().then(() => { if (on()) ready(); return true; }, e => { console.warn('works', e.code); if (FULL.includes(e.code) && navigator.onLine) calm(true); first = true; return false; }) : Promise.resolve(false);
   if (due && !S.tasks.some(t => !t.isPipeline)) await Promise.race([whole, nap(8000)]); if (!on()) return;
-  subs.push(F.onSnapshot(F.query(col('tasks'), F.where('touched', '>', F.Timestamp.fromMillis(Math.max(0, since - 6e4)))), {includeMetadataChanges: true}, s => {
+  // Until the works are complete here, nothing counts as loaded, so no public copy is made of a part. After a failure it waits longer each time.
+  let wait = 15e3, timer;
+  const settleUp = () => { clearTimeout(timer); whole.then(ok => ok && !again && Date.now() - last < 6e4 || check()).then(ready, e => { console.warn('works', e.code); if (!on()) return; timer = setTimeout(() => on() && settleUp(), wait); wait = Math.min(wait * 2, 6e5); }); };
+  subs.push(() => clearTimeout(timer), F.onSnapshot(F.query(col('tasks'), F.where('touched', '>', F.Timestamp.fromMillis(Math.max(0, since - 6e4)))), {includeMetadataChanges: true}, s => {
     const l = s.docChanges(); if (l.length) {
       // gone from the answer: deleted, or written again in this browser and still waiting for the server
       l.forEach(({type, doc}) => { if (type !== 'removed') { if (!doc.metadata.hasPendingWrites) parts.here?.delete(doc.id); } else F.getDocFromCache(doc.ref).then(d => { if (on()) d.exists() ? hold(doc.id, d.data()) : drop(doc.id); }, () => { if (on()) drop(doc.id); }); });
       tasks('new')(rowsOf(s)); S.changed();
     }
-    if (s.metadata.fromCache) live = false; else if (!live) { live = true; whole.then(ok => ok && !again && Date.now() - last < 6e4 || check()).then(ready, e => { live = false; console.warn('works', e.code); }); }
+    if (s.metadata.fromCache) live = false; else if (!live) { live = true; settleUp(); }
   }, e => { console.warn('works', e.code); if (FULL.includes(e.code)) calm(true); }));
 }
 
