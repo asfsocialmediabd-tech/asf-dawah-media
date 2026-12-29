@@ -233,7 +233,7 @@ document.addEventListener('input', e => {
   if (t.id === 'p-x') redo('p-n', pasteNote(readPaste(t.value)));
   if (U.plan && {'pl-d': 1, 'pl-h': 1, 'pl-p': 1, 'pl-n': 1}[t.id]) { U.plan[{'pl-d': 'date', 'pl-h': 'time', 'pl-p': 'place', 'pl-n': 'note'}[t.id]] = t.value; delete U.typed[t.id]; }
   if (t.dataset.look) { U.lookNow = {...Core.LOOK, ...S.raw.look, ...U.lookNow, [t.dataset.look]: t.value}; for (const [n, v] of Object.entries(Core.look(U.lookNow))) document.documentElement.style.setProperty(n, v); }
-  if (['m-q', 'p-q', 's-l', 'al-q', 'd-q', 'g-q', 'gq'].includes(t.id)) render();
+  if (['m-q', 'p-q', 's-l', 'al-q', 'd-q', 'g-q', 'gq', 'lq'].includes(t.id)) render();
 });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;

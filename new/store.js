@@ -187,7 +187,7 @@ const Store = (() => {
     // ---- equipment and its slips
     saveGear: (id, g) => id ? io().update('gear', id, g) : io().create('gear', {state: 'here', ...g, createdAt: now()}), addGear: list => io().createMany('gear', list.map((g, i) => ({state: 'here', cond: 'good', serial: '', note: '', kind: '', ...g, createdAt: new Date(Date.now() + i).toISOString()}))), dropGear: id => io().remove('gear', id),
     lend(b) { const no = Math.max(0, ...S.bookings.map(x => x.no || 0)) + 1; return io().create('bookings', {...b, no, uid: S.me.id, by: S.me.name, createdAt: now()}); },
-    slipBack: (id, items) => io().update('bookings', id, {items, back: items.every(i => i.back) ? today() : ''}), dropSlip: id => io().remove('bookings', id),
+    slipBack: (id, items) => io().update('bookings', id, {items, back: items.every(i => i.back) ? items.map(i => i.back).sort().pop() : ''}), dropSlip: id => io().remove('bookings', id),
     setKeeper: uid => S.saveSettings({keeper: uid, grants: {...S.raw.grants, gear: [...new Set([...(S.raw.grants?.gear || []).filter(x => x !== S.raw.keeper), uid].filter(Boolean))]}}, 'Equipment is kept by {0}', [name(uid)]),
     // ---- between a member, the super admin and the Media Director only
     async addNote(uid, kind, text, t) { const id = await io().create('memberNotes', {uid, kind, text, ref: t?.id || '', title: t ? title(t) : '', by: S.me.id, name: S.me.name, at: now(), read: '', reply: ''}); tell([uid], kind === 'praise' ? 'praise' : 'note', {id: '', title: ''}); return id; },
