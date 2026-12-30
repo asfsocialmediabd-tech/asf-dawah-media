@@ -25,7 +25,13 @@ function calm(on) {
   if (!el) { el = document.createElement('div'); el.id = 'slow'; el.setAttribute('role', 'status'); document.body.append(el); }
   el.textContent = T('The information is not arriving right now. Please look again a little later.');
 }
-setInterval(() => { if (navigator.onLine && !document.hidden && !S.loaded.settings) calm(true); }, 12e3);
+// A second window of the same browser gets its data through the first one and is never told that it is complete. So before the line is
+// shown over data that is there, the database is asked for one number (one read); a good answer counts for five minutes.
+let fine = 0;
+setInterval(async () => {
+  if (!navigator.onLine || document.hidden || S.loaded.settings || Date.now() - fine < 3e5) return; if (!S.loaded.settingsPut) return calm(true);
+  try { await Promise.race([F.getCountFromServer(F.query(col('portfolio'), F.limit(1))), nap(8e3).then(() => { throw Error('late'); })]); fine = Date.now(); calm(false); } catch { if (!S.loaded.settings) calm(true); }
+}, 12e3);
 
 // The production sheet is always live and holds every production. All other works come from what this browser kept, plus what changed since.
 // `new` holds those changes; `here` holds what this browser wrote and the server has not confirmed yet, so it goes last.
