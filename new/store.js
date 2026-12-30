@@ -29,7 +29,9 @@ const Store = (() => {
   S.open = () => S.openOf ||= whole() ? Core.openWorks(S.rows, S.prods, S.settings.portfolioCategories, S.folk) : (now => Core.openWorks(S.rows.filter(r => r.month === now), S.pub[now]?.sheet?.map(t => ({...t, isPipeline: true})) || [], S.settings.portfolioCategories, S.folk, true))(today().slice(0, 7));
   S.doubles = () => S.dupOf ||= Core.doubled(S.tasks, S.users);
   S.slugs = () => S.slugMap ||= Core.slugs(S.people);
-  S.can = p => S.isSuper || (S.isIn && (!!S.settings.roles[S.me?.role]?.can.includes(p) || !!S.settings.grants[p]?.includes(S.me.id)));
+  S.can = p => S.isSuper || (S.isIn && (!!S.settings.roles[S.me?.role]?.can.includes(p) || !!S.settings.grants[p]?.includes(S.me.id) || (p === 'gear' && S.keeps())));
+  // Everybody in the team sees the equipment. can('gear') is to read the slips; only its keeper and the super admin change anything.
+  S.keeps = () => S.isSuper || (S.isIn && !!S.settings.keeper && S.settings.keeper === S.me.id);
   S.user = id => S.users.find(u => u.id === id) || S.profiles.find(u => u.id === id);
   // Older months are not read in full after signing in; the kept totals are used until they are.
   S.month = ym => { let m = whole() ? Core.stats(S.rows, ym) : S.stats[ym]; const kept = S.stats[ym]; if (whole() && kept?.total > m.total && ym < Core.addMonths(today().slice(0, 7), -2)) m = kept; return {total: 0, cats: {}, days: {}, members: {}, ...m}; };
@@ -53,6 +55,8 @@ const Store = (() => {
   // Equipment as others may see it: the name, and the days on which it is not free. Never who has it.
   // `n` pieces that are not in repair and `q` lent pieces are written only when there is more than one.
   S.kitAll = () => { const slips = S.slips(); return S.gear.map(g => { const c = Core.gearCount(g, slips), n = c.all - c.fix; return {id: g.id, name: g.name, kind: g.kind || '', off: !n, busy: slips.flatMap(x => x.items.filter(i => i.id === g.id && !i.back).map(i => ({from: x.from, to: x.to, ...(i.q > 1 ? {q: i.q} : {})}))), ...(n > 1 ? {n} : {})}; }); };
+  // Those who do not read the slips know from the open list how many are out, never with whom.
+  S.gearN = g => Core.gearCount(g, S.can('gear') ? S.slips() : (S.gearFree?.items.find(x => x.id === g.id)?.busy || []).map(b => ({items: [{id: g.id, q: b.q || 1, back: ''}]})));
   S.kit = () => S.can('gear') ? S.kitAll() : S.gearFree?.items || [];
   // a line of the first equipment list had one item and a member's name
   S.slips = () => S.bookings.map(b => b.items ? b : {...b, no: 0, name: b.name || name(b.uid), team: '', phone: '', items: [{id: b.gear, n: S.gear.find(g => g.id === b.gear)?.name || '', back: '', cond: ''}]});

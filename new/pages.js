@@ -51,7 +51,7 @@ const full = () => S.can('others'), NEEDS = {monthly: ['export'], category: ['ex
 // The production sheet is seen by the whole team as the Media Director sees it; those who only look can change nothing in it.
 const runs = () => full() || ['prod', 'approve', 'publish'].some(S.can);
 const mayIn = p => full() || !NEEDS[p] || NEEDS[p].some(S.can);
-const NAV = () => [['work', txt('nav.work'), 'work'], ['daily', T('Today and tomorrow'), 'clock'], [mURL(S.me.id), T('My month'), 'star', 'mine'], ...MENU.slice(1).map((k, i) => [k, txt('menu.' + k), ['production', 'report', 'team', 'play'][i]]), ['plan', txt('plan.h'), 'cal'], ...(S.can('gear') ? [['gear', T('Equipment'), 'gear']] : []), ['ideas', T('Idea box'), 'idea'], ...(isDesk() ? [['admin', T('Dashboard'), 'admin']] : [])].filter(x => mayIn(x[0]));
+const NAV = () => [['work', txt('nav.work'), 'work'], ['daily', T('Today and tomorrow'), 'clock'], [mURL(S.me.id), T('My month'), 'star', 'mine'], ...MENU.slice(1).map((k, i) => [k, txt('menu.' + k), ['production', 'report', 'team', 'play'][i]]), ['plan', txt('plan.h'), 'cal'], ['gear', T('Equipment'), 'gear'], ['ideas', T('Idea box'), 'idea'], ...(isDesk() ? [['admin', T('Dashboard'), 'admin']] : [])].filter(x => mayIn(x[0]));
 const isDesk = () => ['lists', 'site', 'data', 'others', 'notes'].some(S.can);
 // Addresses: #production, #project-ID, and for a member #team/rakib, #team/rakib/2026-12 and #team/rakib/work/2026-12,
 // with a day or a category at the end when the list is of that alone. The older #member-ID still opens.

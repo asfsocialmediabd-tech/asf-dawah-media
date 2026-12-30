@@ -12,6 +12,7 @@ function page() {
   else if (S.auth === 'wait') p = 'splash';
   else if (S.auth !== 'in') p = {new: 'finish', pending: 'pending'}[S.auth] || 'login';
   else if ((p === 'admin' && !isDesk()) || (p === 'gsheet' && !S.can('report'))) p = 'work';
+  if (['gear', 'item'].includes(p)) S.io.loadGear();
   const at = p === 'category' ? id.slice(0, 7) : ['monthly', 'mine', 'member', 'memberwork', 'admin', 'gsheet', 'lectures'].includes(p) && /\d{4}-\d\d$/.test(id) && ymOf(id); if (at) for (const n of [0, -1]) S.io.loadMonth(Core.addMonths(at, n));
   return {p, id};
 }

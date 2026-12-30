@@ -153,11 +153,13 @@ service cloud.firestore {
     match /teamPlans/{month} { allow read: if member(); allow write: if has('plan'); }
     // The monthly report for the foundation's sheet, while it is being written and as it was sent.
     match /sheetReports/{id} { allow read, write: if has('report'); }
-    // Equipment and its slips, with the names and phones of borrowers: the keeper, the super admin and anyone given access.
-    match /gear/{id} { allow read, write: if has('gear'); }
-    match /bookings/{id} { allow read, write: if has('gear'); }
+    // Equipment: the whole team sees what there is. Only the keeper chosen in the settings, and the super admin, change anything.
+    // The slips hold the names and phones of borrowers: also read by those who were given access, by nobody else.
+    function keeps() { return member() && (role() == 'superadmin' || site().get('keeper', '') == request.auth.uid); }
+    match /gear/{id} { allow read: if member(); allow write: if keeps(); }
+    match /bookings/{id} { allow read: if keeps() || has('gear'); allow write: if keeps(); }
     // For the others: only the names of things and the days they are not free.
-    match /gearFree/{id} { allow read: if member(); allow write: if has('gear'); }
+    match /gearFree/{id} { allow read: if member(); allow write: if keeps(); }
     // Today and tomorrow. The team reads it; work is given by those who arrange the sheet or look after others, and anybody may
     // write for themselves. Whoever was given a work may only mark it finished.
     match /daily/{id} {

@@ -114,7 +114,7 @@ function guarded() {
   const on = (...a) => watch(...a, more), byDate = l => l.sort((a, b) => b.at.localeCompare(a.at)), me = S.me.id;
   on('ideas', S.can('ideas') ? F.query(col('ideas'), F.orderBy('at', 'desc'), F.limit(200)) : F.query(col('ideas'), F.where('uid', '==', me)), l => S.ideas = byDate(l));
   on('recs', S.can('notes') ? F.query(col('memberNotes'), F.orderBy('at', 'desc'), F.limit(500)) : F.query(col('memberNotes'), F.where('uid', '==', me)), l => S.recs = byDate(l));
-  if (S.can('gear')) { on('gear', col('gear'), l => S.gear = l.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))); on('bookings', col('bookings'), l => S.bookings = l.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))); } else { S.gear = []; S.bookings = []; }
+  if (S.can('gear')) { on('gear', col('gear'), l => S.gear = l.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))); on('bookings', col('bookings'), l => S.bookings = l.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))); } else { S.gear = []; S.bookings = []; S.loaded.gear = false; if (gearOn) { gearOn = false; S.io.loadGear(); } }
   if (S.can('report')) on('reports', col('sheetReports'), l => S.reports = Object.fromEntries(l.map(x => [x.id, x]))); else S.reports = {};
   if (S.can('data')) { on('trash', F.query(col('trash'), F.orderBy('at', 'desc'), F.limit(100)), l => S.trash = l); on('log', F.query(col('activity'), F.orderBy('at', 'desc'), F.limit(100)), l => S.log = l); }
   else on('trash', F.query(col('trash'), F.where('by', '==', me)), l => S.trash = byDate(l));
@@ -122,9 +122,9 @@ function guarded() {
 S.on(() => {
   guarded();
   // the keeper's browser tells the others which things are free, without names of borrowers
-  if (S.can('gear') && S.loaded.gear && S.loaded.bookings && S.loaded.gearFree) { const items = S.kit(), j = same(items); if (j !== same(S.gearFree?.items || []) && j !== kitSent) { kitSent = j; F.setDoc(ref('gearFree', 'all'), {items}).catch(() => {}); } }
+  if (S.keeps() && S.loaded.gear && S.loaded.bookings && S.loaded.gearFree) { const items = S.kit(), j = same(items); if (j !== same(S.gearFree?.items || []) && j !== kitSent) { kitSent = j; F.setDoc(ref('gearFree', 'all'), {items}).catch(() => {}); } }
 });
-let kitSent;
+let kitSent, gearOn = false; // most of the team needs the equipment only on its own page, so it is asked for there
 // Read lines under the bell are cleared after 30 days by the person they were sent to.
 let tidied;
 function tidy() {
@@ -211,6 +211,7 @@ S.io = {
   nasheed: async k => (await F.getDoc(ref('config', k))).data()?.src || Promise.reject({code: 'none'}), saveNasheed: (k, src) => settle(F.setDoc(ref('config', k), {src})), dropNasheed: k => settle(F.deleteDoc(ref('config', k))),
   bigPicture: async id => (await F.getDoc(ref('showFiles', id))).data()?.src || '',
   saveSettings: up => settle(F.setDoc(ref('config', 'siteSettings'), up, {merge: true})),
+  loadGear: () => { if (gearOn || S.auth !== 'in' || S.can('gear')) return; gearOn = true; watch('gear', col('gear'), l => S.gear = l.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || '')), more); },
   loadMonth: async ym => {
     if (!S.isIn) { if (!S.pub[ym]) { const d = await F.getDoc(ref('publicWorks', ym)); S.pub[ym] = d.data() || {month: ym, rows: [], sheet: []}; S.changed(); } return; }
     if (parts['m' + ym] || ym >= Core.addMonths(thisMonth(), -2)) return; tasks('m' + ym)([]); const s = await F.getDocs(F.query(col('tasks'), F.where('month', '==', ym))); tasks('m' + ym)(rowsOf(s)); S.changed(); },

@@ -14,7 +14,7 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
     await env.withSecurityRulesDisabled(async c => {
       const d = c.firestore(), put = (p, x) => setDoc(doc(d, p), x);
       for (const [id, role, approved] of [['boss', 'superadmin', true], ['dir', 'director', true], ['ali', 'member', true], ['bel', 'member', true], ['new', 'member', false], ['ok1', 'member', true], ['pro', 'producer', true], ['con', 'content', true], ['lead', 'r1', true]]) await put('users/' + id, {name: id, role, approved, email: id + '@x.com'});
-      await put('tasks/own', own); await put('config/siteSettings', {title: 'x', approvers: {first: 'ok1', final: 'ok1'}, grants: {gear: ['bel'], plan: ['lead']}, roles: {r1: {name: 'লিড', can: ['others']}}});
+      await put('tasks/own', own); await put('config/siteSettings', {title: 'x', keeper: 'bel', approvers: {first: 'ok1', final: 'ok1'}, grants: {gear: ['bel', 'pro'], plan: ['lead']}, roles: {r1: {name: 'লিড', can: ['others']}}});
       for (const m of [mo(0), mo(1), mo(2), mo(-1)]) await put('plans/' + m, {month: m, items: {}}); await put('teamPlans/' + mo(1), {month: mo(1), items: {}}); await put('sheetReports/setup', {month: '2026-11', base: '1/1'}); await put('gearFree/all', {items: []}); await put('board/notice', {text: 'x'});
       await put('memberNotes/w', {uid: 'ali', kind: 'warn', text: 'x', by: 'dir', at: '1', read: '', reply: ''}); await put('memberNotes/y', {uid: 'ali', kind: 'why', text: 'x', days: 0, by: 'ali', at: '1'});
       await put('tasks/prod', {uid: 'dir', isPipeline: true, status: 'Ongoing', publishDate: '', readyDate: '', crewUids: ['ali', 'bel'], stages: {a: {uids: ['ali']}, b: {uids: ['bel']}}, stageDone: {}, fixes: {f1: {at: '1:20', text: 'x', done: '', uid: 'dir'}, f2: {at: '2:00', text: 'y', done: '', uid: 'dir'}}});
@@ -110,7 +110,12 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
     });
     await t.test('gear, ideas, notices', async () => {
       const con = as('con'), slip = {no: 1, name: 'x', phone: '1', uid: 'bel', from: '2026-12-05', to: '2026-12-06', items: []};
-      for (const u of [ali, con, dir]) { await no(getDocs(collection(u, 'gear'))); await no(getDocs(collection(u, 'bookings'))); await no(setDoc(doc(u, 'gear/x'), {name: 'x'})); await yes(getDoc(doc(u, 'gearFree/all'))); await no(setDoc(doc(u, 'gearFree/all'), {items: []})); }
+      for (const u of [ali, con, dir]) { await (final ? yes : no)(getDocs(collection(u, 'gear'))); await no(getDocs(collection(u, 'bookings'))); await no(setDoc(doc(u, 'gear/x'), {name: 'x'})); await yes(getDoc(doc(u, 'gearFree/all'))); await no(setDoc(doc(u, 'gearFree/all'), {items: []})); }
+      if (final) {
+        // given access to the slips, but not the keeper: only looks
+        const pro = as('pro'); await yes(getDocs(collection(pro, 'gear'))); await yes(getDocs(collection(pro, 'bookings'))); await no(setDoc(doc(pro, 'gear/x'), {name: 'x'})); await no(updateDoc(doc(pro, 'gear/g'), {name: 'x'})); await no(deleteDoc(doc(pro, 'gear/g'))); await no(setDoc(doc(pro, 'bookings/b3'), slip)); await no(setDoc(doc(pro, 'gearFree/all'), {items: []}));
+        for (const u of [out, nw]) { await no(getDocs(collection(u, 'gear'))); await no(getDoc(doc(u, 'bookings/b'))); }
+      }
       for (const u of [bel, boss]) { await yes(getDocs(collection(u, 'gear'))); await yes(setDoc(doc(u, 'gear/x'), {name: 'x'})); await yes(setDoc(doc(u, 'bookings/b2'), slip)); await yes(getDocs(collection(u, 'bookings'))); await yes(setDoc(doc(u, 'gearFree/all'), {items: []})); }
       await yes(setDoc(doc(bel, 'ideas/j'), {uid: 'bel', text: 'x', at: '1', state: 'new'})); await no(getDoc(doc(bel, 'ideas/i'))); await no(getDocs(collection(con, 'ideas'))); await yes(getDocs(query(collection(bel, 'ideas'), where('uid', '==', 'bel')))); await yes(getDocs(collection(dir, 'ideas'))); await yes(updateDoc(doc(dir, 'ideas/i'), {state: 'liked'})); await no(updateDoc(doc(ali, 'ideas/i'), {state: 'used'}));
       await yes(getDocs(query(collection(bel, 'notices'), where('to', '==', 'bel')))); await no(getDoc(doc(ali, 'notices/n'))); await yes(updateDoc(doc(bel, 'notices/n'), {seen: true})); await no(updateDoc(doc(bel, 'notices/n'), {title: 'z'})); await yes(setDoc(doc(ali, 'notices/m'), {to: 'bel', by: 'ali', title: 'x', seen: false})); await no(setDoc(doc(ali, 'notices/k'), {to: 'bel', by: 'dir', title: 'x', seen: false}));

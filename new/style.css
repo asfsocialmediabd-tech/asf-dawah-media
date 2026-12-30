@@ -620,6 +620,7 @@ main:has(>.pwrap .master),main:has(.master){height:max(100dvh,470px);display:fle
 #slow{position:fixed;left:50%;top:84px;translate:-50% 0;z-index:45;background:var(--card);color:var(--ink);border:1px solid var(--gold);border-radius:14px;padding:10px 18px;box-shadow:0 10px 30px #0003;width:max-content;max-width:calc(100vw - 24px);text-align:center}
 /* shorts: upright frames, in Published Work under their own choice and on their own page */
 .works.tall{grid-template-columns:repeat(auto-fill,minmax(min(190px,45%),1fr));gap:26px 18px}.works.tall .pic{aspect-ratio:9/16}.works.tall h3,.works.tall>a:nth-child(1) h3{font-size:16px}.cine .pic.up9{aspect-ratio:9/16;width:min(100%,400px,calc(74vh*9/16));margin-inline:auto}
+.gp.xxl{width:min(360px,100%);height:auto;aspect-ratio:1}.gp.xxl img{object-fit:contain;background:#fff}.gp.xxl svg{width:72px;height:72px}
 /* ---- printing the equipment: a slip of about 20 lines and a list of about 40 things fit one A4 page; the signatures never stand alone on a page */
 @media print{#toast{display:none!important}
 .slipx{font-size:13px}.slipx .lgo img{height:46px!important}.slipx header{padding-bottom:8px;margin-bottom:10px;gap:16px}.slipx h1{font-size:20px}.slipx .cells{gap:8px 20px}.slipx .cells dt{font-size:11px}.slipx .cells .snote{grid-column:1/-1}

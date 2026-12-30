@@ -394,7 +394,7 @@ const Core = (() => {
   }
 
   // ---- who may do what. The super admin may do everything; other roles can be renamed, changed and added in the panel.
-  const PERMS = [['prod', 'Add and edit the production sheet, assign people'], ['approve', 'Approve finished work'], ['publish', 'Mark work as published'], ['export', 'Download the sheet and everybody’s reports'], ['plan', 'Write the monthly plan and mark what is done'], ['ideas', 'Read the idea box'], ['notes', 'Write private notes to a member and see that person’s month'], ['report', 'Fill in the monthly report for the Google Sheet'], ['gear', 'Keep the equipment and lend it'], ['others', 'Correct other people’s work and profiles'], ['lists', 'Change sheet columns, categories and platforms'], ['site', 'Change the website’s words and pictures'], ['data', 'Trash, change history and backup']];
+  const PERMS = [['prod', 'Add and edit the production sheet, assign people'], ['approve', 'Approve finished work'], ['publish', 'Mark work as published'], ['export', 'Download the sheet and everybody’s reports'], ['plan', 'Write the monthly plan and mark what is done'], ['ideas', 'Read the idea box'], ['notes', 'Write private notes to a member and see that person’s month'], ['report', 'Fill in the monthly report for the Google Sheet'], ['gear', 'See the lending slips of the equipment'], ['others', 'Correct other people’s work and profiles'], ['lists', 'Change sheet columns, categories and platforms'], ['site', 'Change the website’s words and pictures'], ['data', 'Trash, change history and backup']];
   const ROLES = {
     member: {name: 'Member', note: '', can: []},
     producer: {name: 'Production Manager', note: '', can: ['prod', 'publish', 'export']},
