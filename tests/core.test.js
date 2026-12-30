@@ -219,3 +219,11 @@ test('kinds of equipment: one name in both languages, and people may write their
   assert.equal(C.gearKind('ক্যামেরা'), 'Camera'); assert.equal(C.gearKind(' camera '), 'Camera'); assert.equal(C.gearKind('মেমোরি  কার্ড'), 'মেমোরি কার্ড'); assert.equal(C.gearKind(undefined), '');
   assert.deepEqual(C.gearKinds([...C.GEAR, 'ক্যামেরা', '', 'Tripod head', 'tripod head']), [...C.GEAR, 'Tripod head']);
 });
+test('several pieces of the same equipment: here, lent, in repair, and a part that comes back', () => {
+  const g = {id: 'b', qty: 5, fix: 1}, slip = items => [{items}];
+  assert.deepEqual(C.gearCount(g, slip([{id: 'b', q: 2, back: ''}, {id: 'b', q: 1, back: '2026-12-29'}, {id: 'x', back: ''}])), {all: 5, fix: 1, out: 2, here: 2});
+  assert.deepEqual(C.gearCount({id: 'a'}, slip([{id: 'a', back: ''}])), {all: 1, fix: 0, out: 1, here: 0}); assert.deepEqual(C.gearCount({id: 'a', state: 'repair'}, []), {all: 1, fix: 1, out: 0, here: 0});
+  const l = C.gearBack([{id: 'b', q: 3, back: '', cond: ''}], 0, 2, '2026-12-30'); assert.deepEqual(l.map(i => [i.q, i.back]), [[2, '2026-12-30'], [1, '']]);
+  assert.deepEqual(C.gearBack([{id: 'a', back: '', cond: ''}], 0, 1, '2026-12-30'), [{id: 'a', back: '2026-12-30', cond: 'good'}]);
+  const kit = {n: 3, busy: [{from: '2026-12-01', to: '', q: 2}]}, d = '2026-12-30'; assert.deepEqual([C.gearFull(kit, d, d, 0), C.gearFull(kit, d, d, 1), C.gearFull({busy: [{from: d, to: ''}]}, d, d, 0), C.gearFull({off: true, busy: []}, d, d, 0)], ['', 'shoot', 'lent', 'repair']);
+});

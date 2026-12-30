@@ -51,7 +51,9 @@ const Store = (() => {
   S.sharedPlan = ym => { const p = S.plan(ym); return {...p, items: Object.fromEntries(Object.entries(p.items).filter(([, x]) => !x.team || x.hid))}; };
   let copied; S.on(() => { if (copied || CONFIG.demo || !S.can('plan') || !S.loaded.plans || !S.loaded.settings) return; copied = true; for (const ym of Object.keys(OLD)) if (!S.plans[ym] && Object.keys(oldPlan(ym).items).length) S.io.create('plans', oldPlan(ym), ym).catch(() => {}); });
   // Equipment as others may see it: the name, and the days on which it is not free. Never who has it.
-  S.kit = () => S.can('gear') ? S.gear.map(g => ({id: g.id, name: g.name, kind: g.kind || '', off: g.state === 'repair', busy: S.slips().filter(x => x.items.some(i => i.id === g.id && !i.back)).map(x => ({from: x.from, to: x.to}))})) : S.gearFree?.items || [];
+  // `n` pieces that are not in repair and `q` lent pieces are written only when there is more than one.
+  S.kitAll = () => { const slips = S.slips(); return S.gear.map(g => { const c = Core.gearCount(g, slips), n = c.all - c.fix; return {id: g.id, name: g.name, kind: g.kind || '', off: !n, busy: slips.flatMap(x => x.items.filter(i => i.id === g.id && !i.back).map(i => ({from: x.from, to: x.to, ...(i.q > 1 ? {q: i.q} : {})}))), ...(n > 1 ? {n} : {})}; }); };
+  S.kit = () => S.can('gear') ? S.kitAll() : S.gearFree?.items || [];
   // a line of the first equipment list had one item and a member's name
   S.slips = () => S.bookings.map(b => b.items ? b : {...b, no: 0, name: b.name || name(b.uid), team: '', phone: '', items: [{id: b.gear, n: S.gear.find(g => g.id === b.gear)?.name || '', back: '', cond: ''}]});
   const now = () => new Date().toISOString(), today = () => Core.iso(new Date()), name = id => S.user(id)?.name || '';
@@ -185,7 +187,7 @@ const Store = (() => {
     // ---- the monthly report: only what was written by hand is kept
     repSet: (ym, cells) => S.reports[ym] ? io().update('sheetReports', ym, Object.fromEntries(Object.entries(cells).map(([k, v]) => ['cells.' + k, v === null ? io().DEL : v]))) : io().create('sheetReports', {month: ym, cells: Object.fromEntries(Object.entries(cells).filter(x => x[1] !== null))}, ym),
     // ---- equipment and its slips
-    saveGear: (id, g) => id ? io().update('gear', id, g) : io().create('gear', {state: 'here', ...g, createdAt: now()}), addGear: list => io().createMany('gear', list.map((g, i) => ({state: 'here', cond: 'good', serial: '', note: '', kind: '', ...g, createdAt: new Date(Date.now() + i).toISOString()}))), dropGear: id => io().remove('gear', id),
+    saveGear: (id, g) => id ? io().update('gear', id, g) : io().create('gear', {state: 'here', ...g, createdAt: now()}), dropGear: id => io().remove('gear', id),
     lend(b) { const no = Math.max(0, ...S.bookings.map(x => x.no || 0)) + 1; return io().create('bookings', {...b, no, uid: S.me.id, by: S.me.name, createdAt: now()}); },
     slipBack: (id, items) => io().update('bookings', id, {items, back: items.every(i => i.back) ? items.map(i => i.back).sort().pop() : ''}), dropSlip: id => io().remove('bookings', id),
     setKeeper: uid => S.saveSettings({keeper: uid, grants: {...S.raw.grants, gear: [...new Set([...(S.raw.grants?.gear || []).filter(x => x !== S.raw.keeper), uid].filter(Boolean))]}}, 'Equipment is kept by {0}', [name(uid)]),
