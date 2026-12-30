@@ -1,6 +1,7 @@
 // What the pages read and the few ways they change it. firebase.js and demo.js fill in `Store.io`.
 const Store = (() => {
   const S = {
+    ready: true,         // false while the first parts of the information are still on their way
     auth: 'wait',        // wait, out, new (signed in, no profile yet), pending (waiting for approval), in
     me: null, account: null, users: [], tasks: [], raw: {}, picks: [], tube: null, shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, teamPlans: {}, reports: {}, daily: [], posts: {}, leave: {}, recs: [], meetings: [], board: {}, loaded: {}, io: null
   };

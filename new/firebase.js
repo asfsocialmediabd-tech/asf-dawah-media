@@ -9,14 +9,19 @@ if (CONFIG.emulator) { A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', {dis
 const col = n => F.collection(db, n), ref = (n, id) => F.doc(db, n, id), clean = d => { const {id, ...x} = d; return x; };
 const thisMonth = () => Core.iso(new Date()).slice(0, 7);
 let posted = new Set(), subs = [], more = [], parts = {}, gates = '', round = 0;
-const stop = () => { round++; [...subs, ...more].forEach(f => f()); subs = []; more = []; parts = {}; posted = new Set(); S.posts = {}; gates = ''; S.loaded = {}; };
+// What the first page needs. While any of it is on its way the page is not drawn again for each part; after six seconds
+// (three for visitors) it is shown with what has come.
+const first = new Set(); let slow;
+const came = name => { if (first.delete(name) && !first.size) gather(); }, gather = () => { clearTimeout(slow); if (!S.ready) { S.ready = true; S.changed(); } };
+const stop = () => { first.clear(); clearTimeout(slow); round++; [...subs, ...more].forEach(f => f()); subs = []; more = []; parts = {}; posted = new Set(); S.posts = {}; gates = ''; S.loaded = {}; };
 function watch(name, q, put, into = subs) {
+  if (!S.ready) first.add(name);
   into.push(F.onSnapshot(q, {includeMetadataChanges: true}, snap => {
     if (!snap.metadata.fromCache) { S.loaded[name] = true; calm(false); }
     if (snap.docChanges && !snap.docChanges().length && S.loaded[name + 'Put']) { S.changed(); return; }
     S.loaded[name + 'Put'] = true;
-    put(snap.docs ? snap.docs.map(d => ({...d.data(), id: d.id})) : snap.data()); S.changed();
-  }, err => { console.warn(name, err.code); S.loaded[name] = true; if (FULL.includes(err.code)) calm(true); S.changed(); }));
+    put(snap.docs ? snap.docs.map(d => ({...d.data(), id: d.id})) : snap.data()); came(name); S.changed();
+  }, err => { console.warn(name, err.code); S.loaded[name] = true; came(name); if (FULL.includes(err.code)) calm(true); S.changed(); }));
 }
 // When the database does not answer (the free plan has a limit for each day), a quiet line says so instead of an empty page.
 const FULL = ['resource-exhausted', 'unavailable'];
@@ -65,7 +70,7 @@ async function works() {
   await read(F.getDocsFromCache).catch(() => {}); if (!on()) return;
   const due = kept.slice(0, 7) !== from || Date.now() - kept.slice(7) > KEEP; let live = false;
   const whole = due ? full().then(() => { if (on()) ready(); return true; }, e => { console.warn('works', e.code); if (FULL.includes(e.code) && navigator.onLine) calm(true); first = true; return false; }) : Promise.resolve(false);
-  if (due && !S.tasks.some(t => !t.isPipeline)) await Promise.race([whole, nap(8000)]); if (!on()) return;
+  if (due && !S.tasks.some(t => !t.isPipeline)) await Promise.race([whole, nap(8000)]); if (!on()) return; came('small');
   // Until the works are complete here, nothing counts as loaded, so no public copy is made of a part. After a failure it waits longer each time.
   let wait = 15e3, timer;
   const settleUp = () => { clearTimeout(timer); whole.then(ok => ok && !again && Date.now() - last < 6e4 || check()).then(ready, e => { console.warn('works', e.code); if (!on()) return; timer = setTimeout(() => on() && settleUp(), wait); wait = Math.min(wait * 2, 6e5); }); };
@@ -80,7 +85,7 @@ async function works() {
 }
 
 function open() {
-  stop();
+  stop(); S.ready = false; slow = setTimeout(gather, S.auth === 'in' ? 6000 : 3000);
   // visitors are given a copy that holds only what the public pages show
   watch('settings', ref('config', S.auth === 'in' ? 'siteSettings' : 'public'), d => S.raw = d || {});
   watch('works', col('portfolio'), l => S.picks = l);
@@ -89,7 +94,7 @@ function open() {
   if (S.auth === 'in') {
     watch('users', col('users'), l => { S.users = l; S.me = l.find(u => u.id === S.me.id) || S.me; });
     watch('production', F.query(col('tasks'), F.where('isPipeline', '==', true)), tasks('production'));
-    works();
+    first.add('small'); works();
     watch('plans', F.query(col('plans'), F.orderBy('month', 'desc'), F.limit(24)), l => S.plans = Object.fromEntries(l.map(x => [x.id, x])));
     watch('teamPlans', F.query(col('teamPlans'), F.orderBy('month', 'desc'), F.limit(24)), l => S.teamPlans = Object.fromEntries(l.map(x => [x.id, x])));
     watch('gearFree', ref('gearFree', 'all'), d => S.gearFree = d || null);
@@ -213,7 +218,7 @@ S.io = {
   saveSettings: up => settle(F.setDoc(ref('config', 'siteSettings'), up, {merge: true})),
   // Counted videos are asked for only where they are shown: one read for a person and a month. `null` means that nothing is written yet;
   // while the answer has not come, nothing can be written over it.
-  loadPosts: (uid, ym) => { const id = `${uid}_${ym}`; if (S.auth !== 'in' || posted.has(id)) return; posted.add(id); subs.push(F.onSnapshot(ref('posts', id), {includeMetadataChanges: true}, d => { if (!d.exists() && d.metadata.fromCache && navigator.onLine) return; S.posts[id] = d.data() || null; S.changed(); }, e => { console.warn('posts', e.code); posted.delete(id); if (FULL.includes(e.code)) calm(true); })); },
+  loadPosts: (uid, ym) => { const id = `${uid}_${ym}`; if (S.auth !== 'in' || posted.has(id)) return; posted.add(id); if (!S.ready) first.add(id); subs.push(F.onSnapshot(ref('posts', id), {includeMetadataChanges: true}, d => { if (!d.exists() && d.metadata.fromCache && navigator.onLine) return; S.posts[id] = d.data() || null; came(id); S.changed(); }, e => { console.warn('posts', e.code); came(id); posted.delete(id); if (FULL.includes(e.code)) calm(true); })); },
   putDay: (n, id, base, dd, x) => settle(F.setDoc(ref(n, id), {...base, days: {[dd]: x}}, {mergeFields: [...Object.keys(base), new F.FieldPath('days', dd)]})),
   loadGear: () => { if (gearOn || S.auth !== 'in' || S.can('gear')) return; gearOn = true; watch('gear', col('gear'), l => S.gear = l.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || '')), more); },
   loadMonth: async ym => {
