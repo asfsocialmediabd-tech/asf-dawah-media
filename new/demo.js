@@ -82,7 +82,7 @@
     update: (c, i, up) => { const x = MAPS[c] ? S[MAPS[c]][i] : at(c).find(x => x.id === i); set(x, up); if (S.me?.id === i) S.me = x; return ok(); },
     move: (c, i, title) => { const l = at(c), k = l.findIndex(x => x.id === i), [data] = l.splice(k, 1); S.trash.unshift({id: i, col: c, title, data, by: S.me.id, at: new Date().toISOString()}); return ok(); },
     restore: x => { S[LIST[x.col]].push({...x.data, id: x.id}); S.trash = S.trash.filter(y => y !== x); return ok(); },
-    saveSettings: up => { Object.assign(S.raw, up); return ok(); }, loadMonth: () => Promise.resolve(), backup: () => Promise.reject({code: 'demo'}), history: async i => S.log.filter(x => x.ref === i), nasheed: () => Promise.reject({code: 'demo'}), saveNasheed: () => ok(), dropNasheed: () => ok(), bigPicture: async () => '',
+    saveSettings: up => { Object.assign(S.raw, up); return ok(); }, loadMonth: () => Promise.resolve(), loadGear: () => {}, backup: () => Promise.reject({code: 'demo'}), history: async i => S.log.filter(x => x.ref === i), nasheed: () => Promise.reject({code: 'demo'}), saveNasheed: () => ok(), dropNasheed: () => ok(), bigPicture: async () => '',
     remove: (c, i) => { const l = at(c) || [], k = l.findIndex(x => x.id === i); if (k >= 0) l.splice(k, 1); return ok(); },
     login: () => S.io.as('tn'), google: () => S.io.as('tn'), forgot: () => ok(), signup: () => ok(), finish: () => ok(),
     as: i => { S.auth = 'in'; S.me = S.user(i); return ok(); }, logout: () => { S.auth = 'out'; S.me = null; location.hash = 'home'; return ok(); }
