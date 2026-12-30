@@ -24,7 +24,7 @@ V.member = x => {
 <div class="m3"><section class="panel"><h2>Day by day</h2><div class="days">${weekHead()}${'<i></i>'.repeat(lead)}${days}</div>${dayKey(dots)}<small>Darker means more work. Press a day to see its works.</small></section>
 <section class="panel kinds ${U.allkinds ? 'all' : ''}"><h2>By category</h2>${m.total ? bars(m.cats, U.allkinds ? 99 : 5, c => url(ym, catSlug(c))) + (Object.keys(m.cats).length > 5 ? `<button class="b x noprint" data-a="allkinds" aria-expanded="${!!U.allkinds}">${U.allkinds ? T('Show fewer') : T('See all ({0})', nf(Object.keys(m.cats).length))}</button>` : '') : H`<p class="m">No completed work this month.</p>`}</section>
 <section class="panel"><h2>Last 12 months</h2><div class="year">${year.map(([k, v]) => `<a href="#${mURL(id, k)}" ${k === ym ? 'aria-current="true"' : ''} title="${Core.monthName(k)}: ${nf(v)}"><b>${v ? nf(v) : ''}</b><i style="height:${v ? 6 + v / top * 94 : 2}%"></i><small>${Core.monthShort(k)}</small></a>`).join('')}</div></section></div>
-<div class="noprint"><a class="b p lg" href="#${url(ym)}">See all work${ic('next')}</a></div></section>${IN && (S.me.id === id || S.can('notes')) ? monthBox(id, ym) : ''}${folio(id, own)}`;
+<div class="noprint row"><a class="b p lg" href="#${url(ym)}">See all work${ic('next')}</a>${postLine(id, ym)}</div></section>${IN && (S.me.id === id || S.can('notes')) ? monthBox(id, ym) : ''}${folio(id, own)}`;
   return IN ? `<div class="mpage">${hero}${body}</div>` : `${solid()}<div class="mpage">${hero}<div class="wrap pub">${body}</div></div>${foot()}`;
 };
 
@@ -149,7 +149,7 @@ V.approvals = () => { const l = newestFirst(waiting()); return H`${back('work', 
 V.work = () => {
   const me = S.me.id, now = today(), ym = now.slice(0, 7), list = hand(me).sort((a, b) => (a.due && a.due < now ? 0 : 1) - (b.due && b.due < now ? 0 : 1)), ap = newestFirst(waiting()), mine = S.rows.filter(r => r.uid === me && r.done), day = mine.filter(r => r.date === now), o = openOf(me), total = S.month(ym).members[me]?.total || 0, prev = S.month(Core.addMonths(ym, -1)).members[me]?.total || 0, backs = sentBack(me), up = comingUp(me), fresh = notesOf(me).filter(n => !n.read);
   const box = (h, body, x = '', c = '') => `<section class="panel ${c}"><div class="row sp"><h2>${h}</h2>${x}</div>${body}</section>`;
-  return H`<div class="hi1 row sp"><div><p>${Core.weekday(now)}, ${Core.day(now)}</p><h1>${esc(txt('work.hi'))}, ${esc(first(me))}</h1></div>${repBtn()}</div><div class="mywork"><div class="stack g20">${entry()}${dayCard()}
+  return H`<div class="hi1 row sp"><div><p>${Core.weekday(now)}, ${Core.day(now)}</p><h1>${esc(txt('work.hi'))}, ${esc(first(me))}</h1></div>${repBtn()}</div><div class="mywork"><div class="stack g20">${entry()}${postCard()}${dayCard()}
 ${box(T('What you added today'), `<ul>${day.map(logRow).join('') || H`<li class="m pad">Nothing yet. Write your work in the box above and press “Add”.</li>`}</ul>`, `<span class="tag">${T('{0} added', N(Core.sum(day), 'work'))}</span>`)}
 ${list.length ? box(T('In your hands'), handBoard(list, Core.sum(day)), `<small>${nf(list.length)}</small>`) : ''}
 ${ap.length ? box(T('Needs your approval'), `<ul>${ap.slice(0, 3).map(apRow).join('')}</ul>${ap.length > 3 ? `<a class="b" href="#approvals">${T('See all ({0})', nf(ap.length))}</a>` : ''}`, '', 'need') : ''}

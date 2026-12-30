@@ -227,3 +227,10 @@ test('several pieces of the same equipment: here, lent, in repair, and a part th
   assert.deepEqual(C.gearBack([{id: 'a', back: '', cond: ''}], 0, 1, '2026-12-30'), [{id: 'a', back: '2026-12-30', cond: 'good'}]);
   const kit = {n: 3, busy: [{from: '2026-12-01', to: '', q: 2}]}, d = '2026-12-30'; assert.deepEqual([C.gearFull(kit, d, d, 0), C.gearFull(kit, d, d, 1), C.gearFull({busy: [{from: d, to: ''}]}, d, d, 0), C.gearFull({off: true, busy: []}, d, d, 0)], ['', 'shoot', 'lent', 'repair']);
 });
+
+test('published videos: the list of pages comes from the links, and a month is added up apart from works', () => {
+  const links = [{name: 'Ahmadullah', url: 'https://www.facebook.com/a'}, {name: 'Ahmadullah', url: 'https://www.youtube.com/@a'}, {name: 'Ahamdullah (WhatsApp)', url: 'https://whatsapp.com/channel/1'}, {name: 'Ahmadullah (Telegram)', url: 'https://t.me/a'}, {name: 'Ahmadullah (FB Channel)', url: 'https://www.messenger.com/channel/a'}, {name: 'Site', url: 'https://example.com'}];
+  const l = C.settings({channelLinks: links}).pubPages; assert.deepEqual(l.map(p => p.n + '|' + p.s), ['Ahmadullah|Facebook', 'Ahmadullah|YouTube', 'Ahamdullah|WhatsApp', 'Ahmadullah|Telegram', 'Ahmadullah|FB Channel', 'As-Sunnah Foundation|LinkedIn']);
+  assert.equal(new Set(l.map(p => p.k)).size, 6); assert.deepEqual(C.settings({channelLinks: links.slice(1)}).pubPages[0], l[1]); assert.deepEqual(C.settings({channelLinks: links, pubPages: [l[0]]}).pubPages, [l[0]]); assert.deepEqual(C.settings().pubPages, []);
+  const o = C.postSum({days: {'05': {v: 2, p: {a: 2, b: 1}}, '01': {v: 1, p: {a: 1}}}}); assert.deepEqual([o.v, o.n, o.pages, o.days.map(d => d.d).join()], [3, 4, {a: 3, b: 1}, '01,05']); assert.equal(C.postSum(null).n, 0);
+});

@@ -2,7 +2,7 @@
 const Store = (() => {
   const S = {
     auth: 'wait',        // wait, out, new (signed in, no profile yet), pending (waiting for approval), in
-    me: null, account: null, users: [], tasks: [], raw: {}, picks: [], tube: null, shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, teamPlans: {}, reports: {}, daily: [], leave: {}, recs: [], meetings: [], board: {}, loaded: {}, io: null
+    me: null, account: null, users: [], tasks: [], raw: {}, picks: [], tube: null, shows: [], profiles: [], stats: {}, pub: {}, trash: [], log: [], gear: [], bookings: [], gearFree: null, ideas: [], notices: [], plans: {}, teamPlans: {}, reports: {}, daily: [], posts: {}, leave: {}, recs: [], meetings: [], board: {}, loaded: {}, io: null
   };
   let queued = false; const subs = [];
   S.on = f => subs.push(f);
@@ -32,6 +32,8 @@ const Store = (() => {
   S.can = p => S.isSuper || (S.isIn && (!!S.settings.roles[S.me?.role]?.can.includes(p) || !!S.settings.grants[p]?.includes(S.me.id) || (p === 'gear' && S.keeps())));
   // Everybody in the team sees the equipment. can('gear') is to read the slips; only its keeper and the super admin change anything.
   S.keeps = () => S.isSuper || (S.isIn && !!S.settings.keeper && S.settings.keeper === S.me.id);
+  // whose published videos are counted: the super admin, and whoever was given it by name
+  S.poster = uid => S.user(uid)?.role === 'superadmin' || !!S.settings.grants.posts?.includes(uid);
   S.user = id => S.users.find(u => u.id === id) || S.profiles.find(u => u.id === id);
   // Older months are not read in full after signing in; the kept totals are used until they are.
   S.month = ym => { let m = whole() ? Core.stats(S.rows, ym) : S.stats[ym]; const kept = S.stats[ym]; if (whole() && kept?.total > m.total && ym < Core.addMonths(today().slice(0, 7), -2)) m = kept; return {total: 0, cats: {}, days: {}, members: {}, ...m}; };
@@ -184,6 +186,8 @@ const Store = (() => {
     // ---- today and tomorrow: a work given to one person for one day
     async dayPut({uid, title, ref = '', day, time = '', note = '', done = ''}) { const id = await io().create('daily', {uid, title, ref, day, time, note, done, by: S.me.id, at: now()}); tell([uid], 'daily', {id: '', title}, day); return id; },
     daySet: (id, up) => io().update('daily', id, up), dayDrop: id => io().remove('daily', id),
+    // ---- how many videos went out on which page: one record for a person and a month, one part of it for a day
+    postPut: (d, day) => { const month = d.slice(0, 7), uid = S.me.id; return io().putDay('posts', `${uid}_${month}`, {uid, month}, d.slice(8), day || io().DEL); },
     // ---- own days off, kept in one place for each person: single days, and days of every week
     leavePut: (up, first) => S.leave[S.me.id] ? io().update('leave', S.me.id, up) : io().create('leave', {days: {}, weekly: [], ...first}, S.me.id),
     leaveDay: (d, on) => S.leavePut({['days.' + d]: on ? true : io().DEL}, on ? {days: {[d]: true}} : {}),

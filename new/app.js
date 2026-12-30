@@ -14,11 +14,13 @@ function page() {
   else if ((p === 'admin' && !isDesk()) || (p === 'gsheet' && !S.can('report'))) p = 'work';
   if (['gear', 'item'].includes(p)) S.io.loadGear();
   const at = p === 'category' ? id.slice(0, 7) : ['monthly', 'mine', 'member', 'memberwork', 'admin', 'gsheet', 'lectures'].includes(p) && /\d{4}-\d\d$/.test(id) && ymOf(id); if (at) for (const n of [0, -1]) S.io.loadMonth(Core.addMonths(at, n));
+  // the numbers of published videos: only on the pages that show them, only for whoever counts them
+  if (S.isIn && ['work', 'member', 'posts'].includes(p)) { const who = p === 'work' ? S.me.id : id.replace(/-\d{4}-\d\d$/, ''), ym = p === 'work' ? today().slice(0, 7) : ymOf(id); if (S.poster(who)) { S.io.loadPosts(who, ym); if (U.po && who === S.me.id) for (const n of [0, -1]) S.io.loadPosts(who, Core.addMonths(U.po.slice(0, 7), n)); } }
   return {p, id};
 }
 V.splash = () => `<div class="splash">${logo()}</div>`;
 // one's own page, one's own work and the productions one is on (or has to approve) open inside, after stepping inside
-const mineP = (p, id) => ['member', 'memberwork'].includes(p) && id.replace(/-\d{4}-\d\d$/, '') === S.me.id;
+const mineP = (p, id) => ['member', 'memberwork', 'posts'].includes(p) && id.replace(/-\d{4}-\d\d$/, '') === S.me.id;
 const ownP = (p, id) => ['member', 'memberwork'].includes(p) ? mineP(p, id) : p === 'project' ? mayIn('production') : mayIn(p);
 // anybody of the team who opens Production gets the sheet, also from the public menu
 const SHEET = p => ['production', 'project'].includes(p);
@@ -328,7 +330,7 @@ function arrive() {
   const {p, id} = route(), from = where; closeList(); if (from !== location.hash) U.from = from;
   if (p === 'production' && S.isIn && !runs() && !/^#(project-|production)/.test(from)) { U.scope = inside ? 'mine' : 'all'; U.pm = ''; } // from the own menu the own works, from the public pages everybody's
   if (p === 'production' && !/^#(project-|production)/.test(from)) U.pday = '';
-  if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.dy = null; U.hist = null; U.play = U.big = U.why = U.pe = U.me = ''; U.allnotes = 0; where = location.hash; }
+  if (where !== location.hash) { U.typed = {}; U.err = ''; U.photo = null; U.sent = 0; U.od = new Set(); U.oc = new Set(); U.plan = null; U.dy = null; U.po = ''; U.hist = null; U.play = U.big = U.why = U.pe = U.me = ''; U.allnotes = 0; where = location.hash; }
   U.d = fresh(p === 'add' && Core.isDate(id) && id <= today() ? id : today()); if (p === 'edit') U.e = {}; U.sel = []; U.more = 0; U.pick = ''; U.paste = 0;
   if (p === 'notices' && S.isIn) { keep('dm-due', dueKey()); U.fresh = new Set(S.notices.filter(n => !n.seen).map(n => n.id)); S.readNotices().catch(() => {}); }
   // double works are looked for in the whole last year, so the older months are read when the list is opened
