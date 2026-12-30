@@ -21,3 +21,8 @@ test('the site opens in Bangla until somebody chooses English', () => {
   assert.equal(open(null), 'bn'); assert.equal(open('bn'), 'bn'); assert.equal(open('en'), 'en');
   assert.equal(vm.runInNewContext(read('lang.js') + ';Lang.now', {localStorage: {getItem() { throw Error('blocked'); }}}), 'bn');
 });
+test('platforms of every site have a Bangla name', () => {
+  const C = require('../new/core.js');
+  assert.equal(C.nameIn('bn', 'Ahmadullah (Telegram)'), 'শায়খ আহমাদুল্লাহ (টেলিগ্রাম)'); assert.equal(C.nameIn('bn', 'As-Sunnah Foundation (WhatsApp)'), 'আস-সুন্নাহ ফাউন্ডেশন (হোয়াটসঅ্যাপ)');
+  assert.equal(C.nameIn('bn', 'Ahmadullah (FB Channel)'), 'শায়খ আহমাদুল্লাহ (ফেসবুক চ্যানেল)'); assert.equal(C.nameIn('en', 'Ahmadullah (Telegram)'), 'Ahmadullah (Telegram)');
+});
