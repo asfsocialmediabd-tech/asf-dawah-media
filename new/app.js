@@ -9,13 +9,15 @@ setTheme();
 function page() {
   const r = route(); let {p, id} = r;
   if (OPEN.includes(p)) { if (['login', 'signup', 'forgot'].includes(p) && S.auth === 'in') p = 'work'; else if (['login', 'signup'].includes(p) && S.auth === 'new') p = 'finish'; else if (['login', 'signup'].includes(p) && S.auth === 'pending') p = 'pending'; }
-  else if (S.auth === 'wait') p = 'splash';
+  else if (S.auth === 'wait' || (S.isIn && !S.ready)) p = 'splash';
   else if (S.auth !== 'in') p = {new: 'finish', pending: 'pending'}[S.auth] || 'login';
   else if ((p === 'admin' && !isDesk()) || (p === 'gsheet' && !S.can('report'))) p = 'work';
+  // somebody who was logged in here last time waits a moment for the inside, instead of seeing the public page change into it
+  if (p !== 'splash' && (SHEET(p) || (inside && OPEN.includes(p) && !['home', 'video', 'login', 'forgot', 'signup'].includes(p))) && (S.auth === 'wait' ? keep('dm-was') : S.isIn && !S.ready)) p = 'splash';
   if (['gear', 'item'].includes(p)) S.io.loadGear();
   const at = p === 'category' ? id.slice(0, 7) : ['monthly', 'mine', 'member', 'memberwork', 'admin', 'gsheet', 'lectures'].includes(p) && /\d{4}-\d\d$/.test(id) && ymOf(id); if (at) for (const n of [0, -1]) S.io.loadMonth(Core.addMonths(at, n));
   // the numbers of published videos: only on the pages that show them, only for whoever counts them
-  if (S.isIn && ['work', 'member', 'posts'].includes(p)) { const who = p === 'work' ? S.me.id : id.replace(/-\d{4}-\d\d$/, ''), ym = p === 'work' ? today().slice(0, 7) : ymOf(id); if (S.poster(who)) { S.io.loadPosts(who, ym); if (U.po && who === S.me.id) for (const n of [0, -1]) S.io.loadPosts(who, Core.addMonths(U.po.slice(0, 7), n)); } }
+  if (S.isIn && ['work', 'member', 'posts'].includes(r.p)) { const p = r.p, who = p === 'work' ? S.me.id : id.replace(/-\d{4}-\d\d$/, ''), ym = p === 'work' ? today().slice(0, 7) : ymOf(id); if (S.poster(who)) { S.io.loadPosts(who, ym); if (U.po && who === S.me.id) for (const n of [0, -1]) S.io.loadPosts(who, Core.addMonths(U.po.slice(0, 7), n)); } }
   return {p, id};
 }
 V.splash = () => `<div class="splash">${logo()}</div>`;
@@ -24,34 +26,71 @@ const mineP = (p, id) => ['member', 'memberwork', 'posts'].includes(p) && id.rep
 const ownP = (p, id) => ['member', 'memberwork'].includes(p) ? mineP(p, id) : p === 'project' ? mayIn('production') : mayIn(p);
 // anybody of the team who opens Production gets the sheet, also from the public menu
 const SHEET = p => ['production', 'project'].includes(p);
-const INSIDE = (p, id) => S.isIn && !['home', 'video', 'login', 'forgot', 'signup'].includes(p) && (inside || SHEET(p) || !OPEN.includes(p)) && (full() || ownP(p, id));
+const INSIDE = (p, id) => S.isIn && !['splash', 'home', 'video', 'login', 'forgot', 'signup'].includes(p) && (inside || SHEET(p) || !OPEN.includes(p)) && (full() || ownP(p, id));
 // A press that has begun must reach its button: nothing is redrawn between the finger or mouse going down and up.
 let pressAt = 0, redraw = 0;
 addEventListener('pointerdown', () => { pressAt = Date.now(); }, true);
-for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, e => { if (n === 'blur' && e.target !== window) return; pressAt = 0; if (redraw) setTimeout(() => { if (redraw) render(); }); }, true);
-function render(enter) {
-  if (!enter && pressAt && Date.now() - pressAt < 4000) { redraw = 1; return; } redraw = 0;
+for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, e => { if (n === 'blur' && e.target !== window) return; pressAt = 0; if (redraw) setTimeout(() => { if (redraw) render(0, redraw === 2); }); }, true);
+const pressed = () => (pressAt && Date.now() - pressAt < 4000) || drag?.on;
+let drawnP = '', drawnAt = 0;
+// `enter`: another page is opened. `quiet`: something came from the database, by itself.
+function render(enter, quiet) {
+  if (!enter && pressed()) { redraw = redraw === 1 || !quiet ? 1 : 2; return; } redraw = 0;
   if (document.activeElement?.dataset.tx) { U.late = 1; return; } // somebody is rewriting words on the page
-  const {p, id} = page(), spots = !enter && !calm.matches ? where2() : null, app = $('#app'), mine = S.isIn && mineP(p, id), on = mine ? mURL(S.me.id) : PARENT[p] || p, act = document.activeElement, had = act?.id && app.contains(act) && {id: act.id, a: act.type === 'text' || act.tagName === 'TEXTAREA' || act.type === 'search' ? act.selectionStart : null};
+  clearTimeout(due); due = since = 0;
+  const {p, id} = page(), app = $('#app'), mine = S.isIn && mineP(p, id), on = mine ? mURL(S.me.id) : PARENT[p] || p, act = document.activeElement, had = act?.id && app.contains(act) && {id: act.id, a: act.type === 'text' || act.tagName === 'TEXTAREA' || act.type === 'search' ? act.selectionStart : null};
   document.title = `${T(TITLES[p] || 'Team login')} | ${T('Dawah Media')}${CONFIG.demo ? ' sample' : ''}`;
   const kept = {}; app.querySelectorAll('[data-keep]').forEach(e => kept[e.dataset.keep] = e.scrollLeft);
-  const stay = holdSheet(enter);
-  const secret = enter ? [] : [...app.querySelectorAll('input[type=password]')].filter(e => e.id && e.value).map(e => [e.id, e.value]); // never kept anywhere, only carried over
+  const stay = holdSheet(enter), still = enter ? null : holdPlace(quiet), tops = quiet && touchy.matches ? topsNow() : null;
   if (p === 'home') step(false); else if (S.isIn && (SHEET(p) || !OPEN.includes(p))) step(true);
-  IN = INSIDE(p, id); paint(); const body = V[p](id), bar = IN ? NAV() : [];
-  const set = app.querySelector('.set');
-  app.innerHTML = p === 'admin' ? body : IN ? H`<div class="app p-${p}"><nav class="rail ${bar.length < 5 ? 'few' : ''}" aria-label="Main menu"><a class="bl" href="#home" aria-label="Home page">${logo()}</a>${bar.map(([k, n, i, c]) => `<a href="#${k}" class="k-${c || k}" ${k === on ? 'aria-current="page"' : ''}>${ic(i)}<span>${esc(n)}</span></a>`).join('')}<a href="#more" class="k-more" ${on === 'more' ? 'aria-current="page"' : ''}>${ic('more')}<span>More</span></a><div class="end"><a class="me" href="#profile">${av(S.me.id)}<span>${esc(nm(S.me))}<small>${esc(Core.show(S.me.designation))}</small></span></a></div></nav><main><div class="bar noprint"><a class="gs" href="#search">${ic('find')}<span>${full() ? T('Search everything') : T('Search your work')}</span></a>${bell()}${langBtn()}${themeBtn()}</div>${CONFIG.demo ? as() : ''}${body}</main></div>` : body + liveBar();
-  app.classList.toggle('in', !!enter);
-  steady(set);
-  for (const [k, v] of Object.entries(U.typed)) { const el = document.getElementById(k); if (el && !el.readOnly && el.type !== 'file') el.type === 'checkbox' ? el.checked = v : el.value = v; }
-  for (const [k, v] of secret) { const el = document.getElementById(k); if (el) el.value = v; }
-  app.querySelectorAll('.grow').forEach(grow); app.querySelectorAll('details[data-d]').forEach(e => { if (U.od.has(e.dataset.d)) e.open = true; else if (U.oc.has(e.dataset.d)) e.open = false; });
-  app.querySelectorAll('[data-keep]').forEach(e => { if (kept[e.dataset.keep]) e.scrollLeft = kept[e.dataset.keep]; });
-  stay();
-  if (had) { const el = document.getElementById(had.id); el?.focus({preventScroll: true}); if (had.a !== null) try { el.setSelectionRange(had.a, had.a); } catch {} }
-  if (spots) glide(spots);
-  if (enter && !calm.matches) { app.querySelectorAll('[data-see],[data-n]').forEach(el => seen.observe(el)); }
+  IN = INSIDE(p, id); paint(); const pics = artId; artId = 0; // the same picture gets the same number each time
+  const body = V[p](id), bar = IN ? NAV() : [];
+  const html = p === 'admin' ? body : IN ? H`<div class="app p-${p}"><nav class="rail ${bar.length < 5 ? 'few' : ''}" aria-label="Main menu"><a class="bl" href="#home" aria-label="Home page">${logo()}</a>${bar.map(([k, n, i, c]) => `<a href="#${k}" class="k-${c || k}" ${k === on ? 'aria-current="page"' : ''}>${ic(i)}<span>${esc(n)}</span></a>`).join('')}<a href="#more" class="k-more" ${on === 'more' ? 'aria-current="page"' : ''}>${ic('more')}<span>More</span></a><div class="end"><a class="me" href="#profile">${av(S.me.id)}<span>${esc(nm(S.me))}<small>${esc(Core.show(S.me.designation))}</small></span></a></div></nav><main><div class="bar noprint"><a class="gs" href="#search">${ic('find')}<span>${full() ? T('Search everything') : T('Search your work')}</span></a>${bell()}${langBtn()}${themeBtn()}</div>${CONFIG.demo ? as() : ''}${body}</main></div>` : body + liveBar();
+  artId = Math.max(pics, artId); drawnP = p;
+  let fresh = null; if (enter) { const set = app.querySelector('.set'); app.innerHTML = html; steady(set); } else { fresh = Patch.to(app, html, U.typed, quiet); if (app.querySelector('.set')) steady(); }
+  // soft beginnings are for the public pages only; inside, everything stands still from the first moment
+  const show = !!enter && !IN && !S.isIn; app.classList.toggle('in', show);
+  for (const [k, v] of Object.entries(U.typed)) { const el = document.getElementById(k); if (el && !el.readOnly && el.type !== 'file') { if (el.type === 'checkbox') el.checked = v; else if (el.value !== v) { el.value = v; fresh?.add(el); } } }
+  growAll(fresh ? [...fresh].flatMap(e => e.matches?.('.grow') ? [e] : [...e.querySelectorAll?.('.grow') || []]).filter(e => e.isConnected) : [...app.querySelectorAll('.grow')]);
+  app.querySelectorAll('details[data-d]').forEach(e => { if (U.od.has(e.dataset.d)) e.open = true; else if (U.oc.has(e.dataset.d)) e.open = false; });
+  app.querySelectorAll('[data-keep]').forEach(e => { if (kept[e.dataset.keep] && e.scrollLeft !== kept[e.dataset.keep]) e.scrollLeft = kept[e.dataset.keep]; });
+  if (document.getElementById('po-n')) redo('po-n', postTotal(postTyped()));
+  if (had && document.activeElement?.id !== had.id) { const el = document.getElementById(had.id); el?.focus({preventScroll: true}); if (had.a !== null) try { el.setSelectionRange(had.a, had.a); } catch {} }
+  stay(); still?.(); if (tops) stood = {tops, t: Date.now(), at: scrollY};
+  if (show && !calm.matches) { app.querySelectorAll('[data-see],[data-n]').forEach(el => seen.observe(el)); }
+  drawnAt = Date.now();
 }
+// What the eye, the hand or the cursor is on keeps its place on the screen when something above it comes or goes: first the box
+// being written in, then what is under the pointer; without these, most of what stands on the screen.
+let eyeAt = null, rolledAt = 0, movedAt = 0, keyedAt = 0, didAt = 0, ownRoll = 0;
+function holdPlace(quiet) {
+  const app = $('#app'), l = [], high = innerHeight, add = e => { const r = e.getBoundingClientRect(); if (r.height && r.height < high * .6 && r.bottom > 0 && r.top < high) l.push([e, r.top]); };
+  const up = e => { if (!e || !app.contains(e)) return; e = e.closest('.master,.set') || e; const line = []; for (; e && e !== app; e = e.parentElement) { if (/fixed|sticky/.test(getComputedStyle(e).position)) return; line.push(e); } line.forEach(add); };
+  const act = document.activeElement; if (act?.matches('input,textarea,select')) up(act);
+  if (eyeAt && (eyeAt.mouse || Date.now() - eyeAt.t < 5000)) up(document.elementFromPoint(eyeAt.x, eyeAt.y));
+  const sure = l.length; for (let y = .15; y < .95; y += .1) up(document.elementFromPoint(innerWidth / 2, high * y));
+  const moved = ([e, y]) => e.isConnected && e.getClientRects().length ? e.getBoundingClientRect().top - y : null, some = a => a.map(moved).filter(d => d !== null);
+  return () => { const [d] = some(l.slice(0, sure)), all = d === undefined ? some(l.slice(sure)).sort((a, b) => a - b) : [d], by = all[all.length >> 1]; if (Math.abs(by) > .5 && (quiet || Math.abs(by) < high * .6)) { ownRoll = Date.now(); scrollBy({top: by, behavior: 'instant'}); } };
+}
+// Changes from the database are gathered and shown together, at a moment when nobody is pressing, writing, scrolling or on the way
+// to a button. They never wait longer than a few seconds. One's own change (the first one after a press) is shown at once.
+let due = 0, since = 0;
+const pointAt = e => { eyeAt = {x: e.clientX, y: e.clientY, t: Date.now(), mouse: e.pointerType === 'mouse'}; };
+addEventListener('pointermove', e => { pointAt(e); if (eyeAt.mouse) movedAt = eyeAt.t; }, {capture: true, passive: true}); addEventListener('pointerdown', pointAt, true);
+for (const n of ['click', 'change', 'submit']) addEventListener(n, () => { didAt = Date.now(); }, true);
+addEventListener('input', () => { keyedAt = Date.now(); }, true); addEventListener('scroll', () => { if (Date.now() - ownRoll > 120) rolledAt = Date.now(); }, {capture: true, passive: true});
+// A finger gives no sign before it lands. When something new has just pushed a button to another place, a tap that lands on it in
+// the next half second was meant for what stood there before, so it does nothing. What the finger itself scrolled does not count.
+const touchy = matchMedia('(pointer:coarse)'), PRESS = 'a[href],button,select,summary'; let stood = null;
+const topsNow = () => { const m = new Map(); document.querySelectorAll('#app :is(' + PRESS + ')').forEach(e => { const y = e.getBoundingClientRect().top; if (y > -60 && y < innerHeight) m.set(e, y); }); return m; };
+addEventListener('click', e => { if (!stood || !e.isTrusted || Date.now() - stood.t > 500) return; const b = e.target.closest?.('#app :is(' + PRESS + ')'); if (!b) return; const y = stood.tops.get(b); if (y !== undefined && Math.abs(y - (scrollY - stood.at) - b.getBoundingClientRect().top) < 24) return; e.preventDefault(); e.stopImmediatePropagation(); }, true);
+function waitFor() {
+  const t = Date.now(), held = t - since; if (pressed()) return 100; if (t - didAt < 1500) return 0;
+  if (t - drawnAt < 300) return 300 - (t - drawnAt);
+  if (held < 5000 && (t - rolledAt < 200 || t - keyedAt < 700)) return 150; if (held < 3000 && t - movedAt < 250) return 120; return 0;
+}
+function later() { since ||= Date.now(); if (due) { if (Date.now() - didAt > 1500) return; clearTimeout(due); } due = 0; if (document.hidden) return; const w = waitFor(); if (w) due = setTimeout(() => { due = 0; later(); }, w); else { didAt = 0; render(0, true); } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && since) later(); });
 // The page is drawn again after every change. The sheet stays where the eye was: the row just touched, or else the
 // first one in sight, keeps its place even when rows above it come or go. Another month, tab or order begins at the top.
 const inView = () => [route().p, U.view, U.scope || '', pYm(), U.pday || '', U.pt || '', U.pq || '', U.pw || '', U.typed['p-q'] || '', U.sort?.k, U.sort?.down].join('|');
@@ -60,8 +99,8 @@ function holdSheet(enter) {
   const box = $('.master'), cards = $('.mcards'), rows = [...document.querySelectorAll(':is(.master,.mcards) [data-k^="r"]')], was = seenAs, y = box ? box.scrollTop : scrollY;
   seenAs = inView(); if ((box || cards) && route().p !== 'production') leftAt = {as: was, y, page: scrollY};
   if (enter || !rows.length || was !== seenAs) return () => {};
-  const high = box ? box.clientHeight : innerHeight, inSight = e => e.offsetTop + e.offsetHeight > y + 50 && e.offsetTop < y + high, hot = U.at && Date.now() - U.at.t < 8000 && rows.find(e => e.dataset.k === 'r' + U.at.id), e = hot && inSight(hot) ? hot : rows.find(inSight), k = e?.dataset.k, off = e && e.offsetTop - y;
-  return () => { const now = $('.master'), n = k && document.querySelector(`[data-k="${k}"]`), to = n ? n.offsetTop - off : y; if (now && box) now.scrollTop = to; else if (cards && !now && Math.abs(to - scrollY) > 1) scrollTo(0, to); };
+  const high = box ? box.clientHeight : innerHeight, inSight = e => e.offsetTop + e.offsetHeight > y + 50 && e.offsetTop < y + high, hot = U.at && Date.now() - U.at.t < 8000 && rows.find(e => e.dataset.k === 'r' + U.at.id), mid = document.activeElement?.closest?.('.master [data-k^="r"],.mcards [data-k^="r"]'), over = eyeAt?.mouse && document.elementFromPoint(eyeAt.x, eyeAt.y)?.closest?.('.master [data-k^="r"],.mcards [data-k^="r"]'), e = [mid, hot, over].find(x => x && inSight(x)) || rows.find(inSight), k = e?.dataset.k, off = e && e.offsetTop - y;
+  return () => { const now = $('.master'), n = k && document.querySelector(`[data-k="${k}"]`), to = n ? n.offsetTop - off : y; if (Math.abs(to - y) > .5) ownRoll = Date.now(); if (now && box) { if (Math.abs(now.scrollTop - to) > .5) now.scrollTop = to; } else if (cards && !now && Math.abs(to - scrollY) > 1) scrollTo({top: to, behavior: 'instant'}); };
 }
 // back from the page of one work, the sheet is where it was left
 function backToSheet(from) { if (route().p !== 'production' || !/^#project-/.test(from) || leftAt?.as !== inView()) return false; const box = $('.master'); if (box) box.scrollTop = leftAt.y; scrollTo(0, leftAt.page); return true; }
@@ -69,15 +108,6 @@ document.addEventListener('pointerdown', e => { const r = e.target.closest?.('[d
 document.addEventListener('change', e => { const c = e.target.dataset?.cell; if (c) touch(c.split('|')[0]); }, true);
 // Numbers count up and sections wake when they come into view, not before.
 const seen = new IntersectionObserver(l => l.forEach(({target: t, isIntersecting}) => { if (!isIntersecting) return; seen.unobserve(t); if ('see' in t.dataset) t.classList.add('seen'); if (t.dataset.n) countUp(t); }), {threshold: .15});
-// When something changes, rows and cards slide to their new places instead of jumping.
-const where2 = () => { const m = new Map(); document.querySelectorAll('[data-k]').forEach(e => { const r = e.getBoundingClientRect(); m.set(e.dataset.k, [r.left, r.top]); }); return m; };
-function glide(was) {
-  document.querySelectorAll('[data-k]').forEach(e => {
-    const r = e.getBoundingClientRect(), o = was.get(e.dataset.k); if (r.top > innerHeight + 200 || r.bottom < -200) return;
-    if (!o) { if (was.size) e.animate([{opacity: 0, transform: 'scale(.94)'}, {opacity: 1, transform: 'none'}], {duration: 380, easing: 'cubic-bezier(.2,1.4,.4,1)'}); return; }
-    const x = o[0] - r.left, y = o[1] - r.top; if (Math.abs(x) + Math.abs(y) > 2) e.animate([{transform: `translate(${x}px,${y}px)`}, {transform: 'none'}], {duration: 460, easing: 'cubic-bezier(.2,.8,.2,1)'});
-  });
-}
 // Colours and the tab icon follow what the super admin chose.
 let painted = '';
 function paint() {
@@ -86,6 +116,7 @@ function paint() {
   const l = document.querySelector('link[rel=icon]'); if (l) l.href = logoSrc();
 }
 const as = () => H`<div class="as noprint"><span>Sample. See it as</span><div class="chips">${[['tn', 'Video editor'], ['nf', 'Designer'], ['ik', 'Content manager'], ['hd', 'Media Director'], ['fr', 'Super admin']].map(([k, n]) => press(k, S.me.id === k, 'as', T(n))).join('')}</div></div>`;
+const growAll = l => { l.forEach(t => t.style.height = 'auto'); const h = l.map(t => t.scrollHeight); l.forEach((t, i) => t.style.height = h[i] + 3 + 'px'); }; // measured together, so a long sheet is quick
 const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 3 + 'px'; };
 function countUp(el) { const n = +el.dataset.n, t0 = performance.now(), f = t => { const k = Math.max(0, Math.min(1, (t - t0) / 1100)); el.textContent = nf(Math.round(n * (1 - (1 - k) ** 4))); if (k < 1 && el.isConnected) requestAnimationFrame(f); }; f(t0); }
 // A small burst of eight-pointed stars when something is finished.
@@ -93,7 +124,7 @@ function burst(x, y) {
   if (calm.matches) return;
   for (let i = 0; i < 12; i++) { const d = document.createElement('i'), a = i / 12 * 6.28, r = 46 + i % 3 * 22, at = k => `translate(calc(-50% + ${Math.cos(a) * r * k}px),calc(-50% + ${Math.sin(a) * r * k}px))`; d.className = 'spark'; d.style.cssText = `left:${x}px;top:${y}px;background:${['var(--gold)', 'var(--lime)', 'var(--btn)'][i % 3]}`; document.body.append(d); d.animate([{transform: at(0) + ' scale(.2)', opacity: 1}, {transform: at(1) + ' rotate(160deg) scale(1)', opacity: 1, offset: .6}, {transform: at(1.2) + ' rotate(220deg) scale(0)', opacity: 0}], {duration: 850, easing: 'cubic-bezier(.2,.8,.3,1)'}).onfinish = () => d.remove(); }
 }
-document.fonts?.ready.then(() => document.querySelectorAll('.grow').forEach(grow)); // the real letters are wider or taller than the first ones
+document.fonts?.ready.then(() => growAll([...document.querySelectorAll('.grow')])); // the real letters are wider or taller than the first ones
 let undo, tt;
 function toast(m, u, label) { undo = u; const t = $('#toast'); t.innerHTML = `<span></span>${u ? `<button data-a="undo">${label || T('Undo')}</button>` : ''}`; t.firstChild.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, u ? 7000 : 4000); }
 const go = h => { if (location.hash === '#' + h) render(1); else location.hash = h; };
@@ -228,7 +259,7 @@ async function takeImage(t) {
 }
 // The black letters of a logo turn white for dark surfaces; its colours stay.
 const lighten = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = i.width; c.height = i.height; x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), p = d.data; for (let n = 0; n < p.length; n += 4) { const hi = Math.max(p[n], p[n + 1], p[n + 2]), lo = Math.min(p[n], p[n + 1], p[n + 2]); if (hi - lo < 40 && hi < 200) for (let j = 0; j < 3; j++) p[n + j] = 255 - p[n + j]; } x.putImageData(d, 0, 0); ok(c.toDataURL('image/webp', .92)); }; i.onerror = no; i.src = src; });
-const redo = (id, html) => { const b = document.getElementById(id); if (b) b.innerHTML = html; };
+const redo = (id, html) => { const b = document.getElementById(id); if (b) Patch.to(b, html, U.typed); };
 document.addEventListener('input', e => {
   const t = e.target; if (t.id && t.type !== 'password') U.typed[t.id] = t.type === 'checkbox' ? t.checked : t.value;
   if (t.classList.contains('grow')) grow(t);
@@ -337,7 +368,7 @@ function arrive() {
   if (S.isSuper && (p === 'notices' || (p === 'admin' && id === 'doubles'))) { dupLook(); if (p === 'admin') for (let i = 3; i < 12; i++) S.io.loadMonth(Core.addMonths(today().slice(0, 7), -i)); }
   if (p !== 'home') Sound.quiet(); if (!['home', 'works', 'team', 'login', 'signup', 'forgot', 'video'].includes(p)) U.live = 0;
   const draw = () => { render(1); try { history.replaceState({in: inside}, ''); } catch {} if (!backToSheet(from)) scrollTo(0, 0); };
-  document.startViewTransition && !calm.matches && !document.hidden ? document.startViewTransition(draw).ready.catch(() => {}) : draw();
+  document.startViewTransition && !S.isIn && S.auth !== 'wait' && !calm.matches && !document.hidden ? document.startViewTransition(draw).ready.catch(() => {}) : draw();
 }
 // Back and forward return to the page as it was, inside or not. The public menu and footer never lead inside.
 addEventListener('hashchange', () => { U.fix = ''; const was = history.state?.in; if (was !== undefined) step(was); document.querySelectorAll('dialog[open]').forEach(d => d.close()); arrive(); });
@@ -357,7 +388,11 @@ const slim = () => document.documentElement.classList.toggle('sc', scrollY > 24)
 // Opened from the icon on the phone: somebody already logged in starts at their own work, everybody else at the home page.
 let fromIcon = /[?&]app\b/.test(location.search) && !location.hash;
 S.on(() => { if (fromIcon && S.auth !== 'wait') { fromIcon = false; if (S.isIn && route().p === 'home') go('work'); } });
-let shown; S.on(() => { const k = S.auth; render(shown !== k); shown = k; });
+// At opening the information comes in many parts (page() asks for what this page needs besides). The page is drawn when they are together (firebase.js says when), not once for each part.
+let shown; S.on(() => {
+  const k = S.auth; if (k !== 'wait' && shown !== k) keep('dm-was', S.isIn ? '1' : '');
+  if (shown === k && !S.ready) return void page(); if (shown === k && page().p === drawnP) return later(); if (S.isIn && !S.ready && page().p !== 'splash') { shown = k; return; } shown = k; render(page().p !== drawnP);
+});
 if (route().p === 'add') U.d = fresh(Core.isDate(route().id) ? route().id : today());
 // The videos for the monitor on the home page. What came last time is shown at once, and stays when nothing comes.
 try { S.tv ||= JSON.parse(keep('dm-tv')); } catch {}

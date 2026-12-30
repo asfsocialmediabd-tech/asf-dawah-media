@@ -269,14 +269,17 @@ const Core = (() => {
     return out;
   }
   const near = (p, d) => !isDate(d) || !isDate(p.date) || (d >= addDays(p.date, -31) && d <= addDays(p.publishDate || p.readyDate || d, 14));
+  // what is compared of a production: its name in several forms, and the first and last day on which small works belong to it
+  const numsIn = x => (en(x).match(/\d+/g) || []).join();
+  const about = t => { const x = cleanTitle(t.title), end = t.publishDate || t.readyDate; return {n: norm(x), nums: numsIn(x), w: words(x), ...(isDate(t.date) ? {a: addDays(t.date, -31), z: end ? addDays(end, 14) : ''} : {})}; };
   // Is this title already on the sheet with this person's name? 'same' when the names match, 'like' when they are close.
-  function onSheet(title, uid, tasks, users, date) {
-    const n = norm(title), w = words(title), nums = x => (en(x).match(/\d+/g) || []).join(); let like = null, best = .59; if (!n) return null;
+  function onSheet(title, uid, tasks, users, date, known) { // `known`: the tasks are this person's own, already looked at
+    const n = norm(title), w = words(title), nums = numsIn(title), day = isDate(date); let like = null, best = .59; if (!n) return null;
     for (const t of tasks) {
-      if (!t.isPipeline || !near(t, date) || !stages(t, users).some(s => s.uids.includes(uid))) continue;
-      const x = cleanTitle(t.title); if (norm(x) === n) return {how: 'same', t};
-      if (nums(x) && nums(title) && nums(x) !== nums(title)) continue;
-      const v = words(x), k = w.filter(y => v.includes(y)).length / Math.max(1, Math.min(w.length, v.length)); if (v.length && w.length > 1 && k > best) { best = k; like = {how: 'like', t}; }
+      if (!t.isPipeline) continue; const x = known ? known.get(t) : about(t); if (day && x.a && (date < x.a || (x.z && date > x.z))) continue;
+      if (!known && !stages(t, users).some(s => s.uids.includes(uid))) continue; if (x.n === n) return {how: 'same', t};
+      if (x.nums && nums && x.nums !== nums) continue;
+      const v = x.w, k = w.filter(y => v.includes(y)).length / Math.max(1, Math.min(w.length, v.length)); if (v.length && w.length > 1 && k > best) { best = k; like = {how: 'like', t}; }
     }
     return like;
   }
@@ -284,11 +287,11 @@ const Core = (() => {
   // (`how` is then 'twice' and `t` the first one). A member's own word that it is different (notDup) does not take it from this list;
   // only the super admin's does (dupOk). Newest first.
   function doubled(tasks, users) {
-    const sheet = new Map(), firsts = new Map(), out = [];
-    for (const t of tasks) if (t.isPipeline) for (const u of new Set(stages(t, users).flatMap(s => s.uids))) (sheet.get(u) || sheet.set(u, []).get(u)).push(t);
+    const sheet = new Map(), firsts = new Map(), out = [], known = new Map();
+    for (const t of tasks) if (t.isPipeline) known.set(t, about(t)); for (const t of known.keys()) for (const u of new Set(stages(t, users).flatMap(s => s.uids))) (sheet.get(u) || sheet.set(u, []).get(u)).push(t);
     for (const t of tasks.filter(t => !t.isPipeline).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))) {
       const k = [t.uid, t.date, norm(t.title)].join('|'), had = norm(t.title) && firsts.get(k); if (!had) firsts.set(k, t); if (t.dupOk) continue;
-      const hit = onSheet(t.title, t.uid, sheet.get(t.uid) || [], users, t.date) || (had && {how: 'twice', t: had}); if (hit) out.push({t, hit});
+      const hit = onSheet(t.title, t.uid, sheet.get(t.uid) || [], users, t.date, known) || (had && {how: 'twice', t: had}); if (hit) out.push({t, hit});
     }
     return out.sort((a, b) => (b.t.date || '').localeCompare(a.t.date || ''));
   }

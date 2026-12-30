@@ -1,6 +1,6 @@
-@font-face{font-family:"Hanken Grotesk";src:url(hanken.woff2) format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:Bornomala;src:url(bornomala-regular.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0964-0965,U+0980-09FF,U+200C-200D,U+25CC}
-@font-face{font-family:Bornomala;src:url(bornomala-bold.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0964-0965,U+0980-09FF,U+200C-200D,U+25CC}
+@font-face{font-family:"Hanken Grotesk";src:url(hanken.woff2) format("woff2");font-weight:100 900;font-display:block}
+@font-face{font-family:Bornomala;src:url(bornomala-regular.woff2) format("woff2");font-weight:400;font-display:block;unicode-range:U+0964-0965,U+0980-09FF,U+200C-200D,U+25CC}
+@font-face{font-family:Bornomala;src:url(bornomala-bold.woff2) format("woff2");font-weight:700;font-display:block;unicode-range:U+0964-0965,U+0980-09FF,U+200C-200D,U+25CC}
 :root{color-scheme:light dark;--btn:#2c7638;--btnh:#23602e;--deep:#143d1f;--mint:#a7d370;--gold:#f59120;--lime:#8ac440;--gl:#2c7638;--gd:#8ac440;--gbl:#e8f3d9;--gbd:#15381e;--bg:light-dark(#fff,#07130e);--soft:light-dark(#f2f6ee,#0f211a);--card:light-dark(#fff,#13251e);--ink:light-dark(#12210f,#eaf3ed);--mut:light-dark(#526150,#a2b8ac);--line:light-dark(#dce4d6,#24392f);--g:light-dark(var(--gl),var(--gd));--amb:light-dark(#8a4300,#fbb668);--ambb:light-dark(#ffeedb,#3d2710);--red:light-dark(#b32a17,#ff9c88);--redb:light-dark(#fde4de,#401b14);--gb:light-dark(var(--gbl),var(--gbd))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -176,8 +176,7 @@ em{font-style:normal}
 .in .bars i,.in .cmp i,.in .steps i,.in .prog i,.in .wl .t{animation:grow .9s .15s cubic-bezier(.2,.8,.2,1) backwards;transform-origin:left}
 .in .heat td>span,.in .cal>div,.in .mates>a,.in .gal>article,.in .wall>article{animation:pop .5s backwards}
 .in .heat td:nth-child(3)>span,.in .cal>div:nth-child(7n+2),.in .mates>a:nth-child(2n){animation-delay:.05s}.in .heat td:nth-child(4)>span,.in .cal>div:nth-child(7n+3){animation-delay:.1s}.in .heat td:nth-child(5)>span,.in .cal>div:nth-child(7n+4){animation-delay:.15s}.in .heat td:nth-child(6)>span,.in .cal>div:nth-child(7n+5){animation-delay:.2s}.in .heat td:nth-child(7)>span,.in .cal>div:nth-child(7n+6){animation-delay:.25s}
-@keyframes rise{from{opacity:0;transform:translateY(22px)}}@keyframes grow{from{transform:scaleX(0)}}@keyframes pop{from{opacity:0;transform:scale(.9)}}
-.ck.d::before{animation:tick .35s cubic-bezier(.3,1.8,.5,1)}@keyframes tick{from{transform:scale(.5)}}
+@keyframes rise{from{opacity:0}}@keyframes grow{from{transform:scaleX(0)}}@keyframes pop{from{opacity:0}}
 .b{transition:background .2s,transform .15s}.b:active,.ib:active,.chips button:active{transform:scale(.96)}
 .hero :is(.ly1,.ly2,.ly3){will-change:transform}
 .hero .bob,.gart .bob,.live .bob,a:hover .bob{animation:bob 5s ease-in-out infinite alternate}@keyframes bob{from{transform:translate(-5px,-2px) rotate(-.4deg)}to{transform:translate(7px,3px) rotate(.4deg)}}
@@ -254,10 +253,10 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .hey+.qe{width:min(100% - 24px,1100px);justify-self:center}
 .q1{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}.q1 textarea,.q1 input{min-height:56px;border:0;background:none;font-size:20px;resize:none;overflow:hidden;padding:12px 14px;line-height:1.5}.q1 :is(textarea,input):focus{outline:0}.q1 .b{min-height:56px;border-radius:14px}
 .qe>div:empty{display:none}.qe .rec button:hover{background:var(--gb)}
-.qe>small{padding:0 6px 4px}#q-m,#k-m{display:grid;gap:12px;padding:0 4px;animation:rise .3s cubic-bezier(.2,.8,.2,1)}#q-m:empty,#k-m:empty{display:none}
+.qe>small{padding:0 6px 4px}#q-m,#k-m{display:grid;gap:12px;padding:0 4px}#q-m:empty,#k-m:empty{display:none}
 .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.meta>button,.meta .step{min-height:52px;border-radius:12px;background:var(--soft);padding:5px 14px;text-align:start;line-height:1.3;font-weight:700}.meta>button small{display:block;font-weight:400;font-size:14px}.meta>button:hover,.meta>[aria-expanded=true]{background:var(--gb);color:var(--g)}.meta .set{box-shadow:inset 0 0 0 1.5px var(--g)}
 .meta .step{display:flex;align-items:center;gap:2px;padding:0 4px}.meta .step button{width:44px;height:44px;font-size:22px;border-radius:9px}.meta .step button:hover{background:var(--card)}.meta output{min-width:2.4em;text-align:center}.meta .tot{align-self:center;font-weight:700;color:var(--g);padding:0 8px}
-.picker{background:var(--soft);border-radius:14px;padding:14px;animation:rise .25s}
+.picker{background:var(--soft);border-radius:14px;padding:14px}
 .crewline{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.av.no{background:var(--line);color:var(--mut)}
 .ic{width:auto;max-width:100%;min-height:30px;padding:0 4px 0 0;border:0;background:none;color:var(--mut);font-size:15px;border-radius:6px;cursor:pointer}.ic:hover{color:var(--g)}
 .now{border-radius:24px}
@@ -635,3 +634,9 @@ main:has(>.pwrap .master),main:has(.master){height:max(100dvh,470px);display:fle
 .pog svg,.pol svg{width:20px;height:20px;flex:none}[data-theme=dark] :is(.pog,.pol) svg[style*="#0"]{color:var(--ink)!important}
 .pot{gap:8px 32px}.po2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:20px;align-items:start}
 .pol li{display:flex;align-items:center;gap:10px;min-height:40px;position:relative}.pol span{flex:1}.pol li:has(i) span{flex:0 0 8em}.pol i{height:14px;border-radius:4px;background:var(--mint);flex:none;width:calc((100% - 13em)*var(--w))}.pol li:has(i) b{margin-inline-start:auto}
+
+/* Inside, nothing moves by itself or under the pointer. The place on the screen is kept by app.js, not by the browser. */
+html,.master{overflow-anchor:none}
+.b:active,.ib:active,.chips button:active{transform:none}
+:is(.app,.desk) :is(.cal a,.tiles a,.tcards a,.vcards a,.mcs a,.crew li a,.crew .ppl li a,.crew .av,.art,.po img,.pic>img):is(:hover,:hover *){transform:none!important}
+:is(.app,.desk) a:hover :is(.art,.av,img){transform:none!important}
