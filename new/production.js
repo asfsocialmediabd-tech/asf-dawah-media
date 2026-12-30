@@ -294,7 +294,7 @@ const checkN = c => Core.nameIn(Lang.now, c); // a line of the checklist, in the
 const secs = a => String(a || '').split(':').reduce((n, x) => n * 60 + (+Core.en(x) || 0), 0);
 // the shooting: where, when, who, with what, and who has read it
 // Everybody may know that a thing is not free; who has it is known only to its keeper.
-const freeOn = (gid, d, not) => { const g = S.kit().find(x => x.id === gid); if (g?.off) return T('in repair'); if (g?.busy.some(b => b.from <= d && (!b.to || (b.to < today() ? today() : b.to) >= d))) return T('lent'); const p = S.prods.find(x => x.id !== not && x.shootingDate === d && x.plan?.gear?.includes(gid)); return p ? ttlOf(p) : ''; };
+const freeOn = (gid, d, not) => { const g = S.kit().find(x => x.id === gid); const l = S.prods.filter(x => x.id !== not && x.shootingDate === d && x.plan?.gear?.includes(gid)), why = g ? Core.gearFull(g, d, today(), l.length) : l.length ? 'shoot' : ''; return {repair: T('in repair'), lent: T('lent'), shoot: l[0] && ttlOf(l[0])}[why] || ''; };
 function plan(t, ed) {
   const p = t.plan || {}, who = p.who || [], mine = S.me && who.includes(S.me.id), gear = (p.gear || []).map(g => S.kit().find(x => x.id === g)?.name).filter(Boolean);
   if (ed && U.plan?.id === t.id) {
