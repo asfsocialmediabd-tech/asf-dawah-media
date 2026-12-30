@@ -77,6 +77,14 @@ for (const file of ['firestore.rules', 'firestore.final.rules']) {
       for (const u of [dir, boss, bel, as('pro'), nw, out]) { await yes(getDocs(collection(u, 'leave'))); await no(setDoc(doc(u, L), x)); }
       await no(setDoc(doc(nw, 'leave/new'), x)); await no(deleteDoc(doc(ali, L)));
     });
+    if (final) await t.test('published videos: written by the super admin and those named for it, each their own, seen by the team', async () => {
+      await updateDoc(doc(boss, 'config/siteSettings'), {'grants.posts': ['bel']}); const x = u => ({uid: u, month: '2026-12', days: {'05': {v: 1, p: {a: 2}}}});
+      for (const [u, n] of [[boss, 'boss'], [bel, 'bel']]) { await yes(setDoc(doc(u, `posts/${n}_2026-12`), x(n), {merge: true})); await yes(updateDoc(doc(u, `posts/${n}_2026-12`), {'days.06': {v: 1, p: {}}})); await yes(updateDoc(doc(u, `posts/${n}_2026-12`), {'days.06': deleteField()})); }
+      for (const [u, n] of [[ali, 'ali'], [dir, 'dir'], [nw, 'new'], [bel, 'boss'], [boss, 'bel']]) await no(setDoc(doc(u, `posts/${n}_2026-12`), x(n)));
+      await no(setDoc(doc(bel, 'posts/bel_2026-11'), x('bel'))); await no(setDoc(doc(bel, 'posts/bel_2026-12'), {...x('bel'), more: 1})); await no(deleteDoc(doc(bel, 'posts/bel_2026-12')));
+      for (const u of [ali, dir]) { await yes(getDoc(doc(u, 'posts/bel_2026-12'))); await yes(getDoc(doc(u, 'posts/bel_2026-10'))); } for (const u of [out, nw]) await no(getDoc(doc(u, 'posts/bel_2026-12')));
+      await no(updateDoc(doc(as('con'), 'config/siteSettings'), {pubPages: []})); await yes(updateDoc(doc(boss, 'config/siteSettings'), {pubPages: []}));
+    });
     if (final) await t.test('the public copy of the settings can only repeat the settings', async () => {
       const con = as('con'), P = 'config/public';
       await no(setDoc(doc(ali, P), {title: 'x'})); await no(setDoc(doc(con, P), {title: 'other'})); await no(setDoc(doc(con, P), {title: 'x', grants: {gear: ['bel']}})); await no(setDoc(doc(con, P), {title: 'x', notice: 'new'})); await yes(setDoc(doc(con, P), {title: 'x'}));

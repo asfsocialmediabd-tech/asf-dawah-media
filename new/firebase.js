@@ -8,8 +8,8 @@ if (CONFIG.emulator) { A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', {dis
 
 const col = n => F.collection(db, n), ref = (n, id) => F.doc(db, n, id), clean = d => { const {id, ...x} = d; return x; };
 const thisMonth = () => Core.iso(new Date()).slice(0, 7);
-let subs = [], more = [], parts = {}, gates = '', round = 0;
-const stop = () => { round++; [...subs, ...more].forEach(f => f()); subs = []; more = []; parts = {}; gates = ''; S.loaded = {}; };
+let posted = new Set(), subs = [], more = [], parts = {}, gates = '', round = 0;
+const stop = () => { round++; [...subs, ...more].forEach(f => f()); subs = []; more = []; parts = {}; posted = new Set(); S.posts = {}; gates = ''; S.loaded = {}; };
 function watch(name, q, put, into = subs) {
   into.push(F.onSnapshot(q, {includeMetadataChanges: true}, snap => {
     if (!snap.metadata.fromCache) { S.loaded[name] = true; calm(false); }
@@ -211,12 +211,16 @@ S.io = {
   nasheed: async k => (await F.getDoc(ref('config', k))).data()?.src || Promise.reject({code: 'none'}), saveNasheed: (k, src) => settle(F.setDoc(ref('config', k), {src})), dropNasheed: k => settle(F.deleteDoc(ref('config', k))),
   bigPicture: async id => (await F.getDoc(ref('showFiles', id))).data()?.src || '',
   saveSettings: up => settle(F.setDoc(ref('config', 'siteSettings'), up, {merge: true})),
+  // Counted videos are asked for only where they are shown: one read for a person and a month. `null` means that nothing is written yet;
+  // while the answer has not come, nothing can be written over it.
+  loadPosts: (uid, ym) => { const id = `${uid}_${ym}`; if (S.auth !== 'in' || posted.has(id)) return; posted.add(id); subs.push(F.onSnapshot(ref('posts', id), {includeMetadataChanges: true}, d => { if (!d.exists() && d.metadata.fromCache && navigator.onLine) return; S.posts[id] = d.data() || null; S.changed(); }, e => { console.warn('posts', e.code); posted.delete(id); if (FULL.includes(e.code)) calm(true); })); },
+  putDay: (n, id, base, dd, x) => settle(F.setDoc(ref(n, id), {...base, days: {[dd]: x}}, {mergeFields: [...Object.keys(base), new F.FieldPath('days', dd)]})),
   loadGear: () => { if (gearOn || S.auth !== 'in' || S.can('gear')) return; gearOn = true; watch('gear', col('gear'), l => S.gear = l.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || '')), more); },
   loadMonth: async ym => {
     if (!S.isIn) { if (!S.pub[ym]) { const d = await F.getDoc(ref('publicWorks', ym)); S.pub[ym] = d.data() || {month: ym, rows: [], sheet: []}; S.changed(); } return; }
     if (parts['m' + ym] || ym >= Core.addMonths(thisMonth(), -2)) return; tasks('m' + ym)([]); const s = await F.getDocs(F.query(col('tasks'), F.where('month', '==', ym))); tasks('m' + ym)(rowsOf(s)); S.changed(); },
   loadAll: async () => { if (S.isIn || S.pubAll) return; S.pubAll = true; (await F.getDocs(F.query(col('publicWorks'), F.orderBy('month', 'desc'), F.limit(24)))).forEach(d => S.pub[d.id] = {...d.data(), id: d.id}); S.changed(); },
-  backup: async () => { const out = {}; for (const n of ['users', 'tasks', 'config', 'meetings', 'portfolio', 'memberPortfolio', 'trash', 'activity', 'plans', 'teamPlans', 'sheetReports', 'daily', 'leave', 'board', 'gear', 'bookings', 'ideas', 'memberNotes', 'showFiles']) try { out[n] = (await F.getDocs(col(n))).docs.map(d => ({id: d.id, ...d.data()})); } catch (e) { if (['users', 'tasks', 'config'].includes(n)) throw e; } /* a part this person may not read is left out */ return out; },
+  backup: async () => { const out = {}; for (const n of ['users', 'tasks', 'config', 'meetings', 'portfolio', 'memberPortfolio', 'trash', 'activity', 'plans', 'teamPlans', 'sheetReports', 'daily', 'posts', 'leave', 'board', 'gear', 'bookings', 'ideas', 'memberNotes', 'showFiles']) try { out[n] = (await F.getDocs(col(n))).docs.map(d => ({id: d.id, ...d.data()})); } catch (e) { if (['users', 'tasks', 'config'].includes(n)) throw e; } /* a part this person may not read is left out */ return out; },
   login: (email, pass) => A.signInWithEmailAndPassword(auth, email, pass),
   google: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),
   forgot: email => A.sendPasswordResetEmail(auth, email),
