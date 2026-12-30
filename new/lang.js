@@ -1,7 +1,7 @@
 // English is written in the code; Bangla comes from bn.js. H`...` translates only the fixed words of a page,
 // never names, titles or anything typed by people. T('...{0}...', x) does the same for one sentence.
 const Lang = (() => {
-  let now = 'en'; try { now = localStorage.getItem('dm-lang') === 'bn' ? 'bn' : 'en'; } catch {}
+  let now = 'bn'; try { if (localStorage.getItem('dm-lang') === 'en') now = 'en'; } catch {} // Bangla first; 'dm-lang' is saved only when somebody presses the language button
   const L = {now, miss: new Set()}, cache = new WeakMap(), dict = () => typeof BN === 'undefined' ? {} : BN;
   const look = k => { const v = dict()[k]; if (v === undefined && /[A-Za-z]{2}/.test(k.replace(/\{\d+\}/g, ''))) L.miss.add(k); return v ?? k; };
   // one run of text with \u0001n\u0002 where a value goes

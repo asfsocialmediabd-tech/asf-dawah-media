@@ -16,3 +16,13 @@ test('sentences an admin can change have a first Bangla text', () => {
 test('values keep their places', () => {
   const slots = x => (x.match(/\{\d+\}/g) || []).sort().join(); for (const [k, v] of Object.entries(BN)) assert.equal(slots(v), slots(k), k);
 });
+test('the site opens in Bangla until somebody chooses English', () => {
+  const open = kept => vm.runInNewContext(read('lang.js') + ';Lang.now', {localStorage: {getItem: () => kept}});
+  assert.equal(open(null), 'bn'); assert.equal(open('bn'), 'bn'); assert.equal(open('en'), 'en');
+  assert.equal(vm.runInNewContext(read('lang.js') + ';Lang.now', {localStorage: {getItem() { throw Error('blocked'); }}}), 'bn');
+});
+test('platforms of every site have a Bangla name', () => {
+  const C = require('../new/core.js');
+  assert.equal(C.nameIn('bn', 'Ahmadullah (Telegram)'), 'শায়খ আহমাদুল্লাহ (টেলিগ্রাম)'); assert.equal(C.nameIn('bn', 'As-Sunnah Foundation (WhatsApp)'), 'আস-সুন্নাহ ফাউন্ডেশন (হোয়াটসঅ্যাপ)');
+  assert.equal(C.nameIn('bn', 'Ahmadullah (FB Channel)'), 'শায়খ আহমাদুল্লাহ (ফেসবুক চ্যানেল)'); assert.equal(C.nameIn('en', 'Ahmadullah (Telegram)'), 'Ahmadullah (Telegram)');
+});
