@@ -53,6 +53,20 @@ const Core = (() => {
   const GEAR = ['Camera', 'Stand', 'Light', 'Drone', 'Lens', 'Microphone'];
   const gearKind = (x, more = []) => { const k = same(x), low = k.toLowerCase(); return [...GEAR, 'Gimbal', 'Sound', 'Battery', ...more].find(n => [n, nameIn('en', n), nameIn('bn', n)].some(y => same(y).toLowerCase() === low)) || k; };
   const gearKinds = list => list.reduce((l, x) => { const k = gearKind(x, l); return k && !l.includes(k) ? [...l, k] : l; }, []);
+  // One line of the list can be several of the same model: `qty` pieces, `fix` of them in repair, and on a slip `q` pieces.
+  // Older lines have none of these numbers and are one piece.
+  const gearCount = (g, slips) => {
+    const all = Math.max(1, +g.qty || 1), fix = Math.min(all, g.fix ?? (g.state === 'repair' ? all : 0)), out = sum1(slips.flatMap(s => s.items.filter(i => i.id === g.id && !i.back)));
+    return {all, fix, out, here: Math.max(0, all - fix - out)};
+  };
+  const sum1 = l => l.reduce((n, x) => n + (+x.q || 1), 0);
+  // some of the pieces of one line came back: that line becomes two, so each keeps its own day
+  const gearBack = (items, k, n, on, cond = 'good') => items.flatMap((i, x) => x !== k || i.back ? [i] : [{...i, ...(+i.q > 1 ? {q: n} : {}), back: on, cond: i.cond || cond}, ...(n < (+i.q || 1) ? [{...i, q: i.q - n}] : [])]);
+  // Why a thing cannot be taken on a day: '' when a piece is left. `g` is a line as others may see it, `shoots` the plans of that day with it.
+  const gearFull = (g, d, now, shoots) => {
+    if (g.off) return 'repair'; const n = g.n || 1, lent = sum1(g.busy.filter(b => b.from <= d && (!b.to || (b.to < now ? now : b.to) >= d)));
+    return lent >= n ? 'lent' : shoots && lent + shoots >= n ? 'shoot' : '';
+  };
   // a name that has no version in this language yet
   const lacks = (lang, n) => { const v = nameIn(lang, n); return lang === 'en' ? /[\u0980-\u09FF]/.test(v) : !/[\u0980-\u09FF]/.test(v); };
   // the order in which a production is really made, used for the board
@@ -551,6 +565,6 @@ const Core = (() => {
     return out.map(w => by.get(youtube(w.url))?.k === 'short' || /youtube\.com\/shorts\//i.test(w.url || '') || same(category(w.category, cats)) === same('শর্টস') ? {...w, short: true} : w).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
   const link = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
-  return {OPEN, GEAR, gearKind, gearKinds, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, monthShort, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, doubled, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickOf, KPIS, kpiOf, report, parseLines, published, tubeCat, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
+  return {OPEN, GEAR, gearKind, gearKinds, gearCount, gearBack, gearFull, openSettings, DAY_ALL, dayOf, dayEnd, dayLate, clock, SHOOT, same, nameIn, lacks, planDone, planList, planSum, planLines, planItems, special, pace, spans, silent, goingOn, dayOff, weekNow, weekSet, mine, slugify, slugs, names, readDate, bn, nf, en, iso, at, isDate, addDays, addMonths, daysBetween, day, weekday, monthName, monthShort, show, FLOW, CATEGORIES, COLUMNS, settings, sheetCols, FIXED, platform, cleanTitle, cleanCat, category, rawCat, roleCat, qty, phase, status, workDays, isDone, month, key, label, stages, stageFields, credits, onSheet, doubled, norm, sum, stats, works, openWorks, nowAt, open1, isQuiet, isShoot, shootOf, isLost, ofLost, isLong, isCut, isClip, made, alike, episode, kindOf, ownCats, pickOf, KPIS, kpiOf, report, parseLines, published, tubeCat, youtube, link, nextTitle, guess, move, PERMS, ROLES, TEXT, text, LOOK, look, contrast};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

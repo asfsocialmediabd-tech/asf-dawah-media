@@ -53,7 +53,7 @@
   allRecs.push(rec('tn', 'back', 'মাঝির নামের বানান ঠিক করতে হবে', -1, {ref: a.id, title: a.title}));
   a.approvals = {first: {uid: 'ik', at: d(-1) + 'T09:00:00Z', yes: false, reason: 'মাঝির নামের বানান ঠিক করতে হবে'}};
   Object.defineProperty(S, 'recs', {get: () => S.can('notes') ? allRecs : allRecs.filter(r => r.uid === S.me?.id)});
-  Object.defineProperty(S, 'gearFree', {get: () => ({items: S.gear.map(g => ({id: g.id, name: g.name, kind: g.kind, off: g.state === 'repair', busy: S.slips().filter(x => x.items.some(i => i.id === g.id && !i.back)).map(x => ({from: x.from, to: x.to}))}))})});
+  Object.defineProperty(S, 'gearFree', {get: () => ({items: S.kitAll()})});
   Object.defineProperty(S, 'notices', {get: () => bell.filter(n => n.to === S.me?.id)});
   const W = [['নদীর ওপারে', 'নাটিকা'], ['ফজরের ডাক', 'হারিয়ে যাওয়া সুন্নাহ'], ['এক মিনিটে আদব', 'শর্টস'], ['পাহাড়ি পথের মাদ্রাসা', 'ডকুমেন্টারি'], ['গাছের ছায়া', 'শর্টস'], ['বইয়ের সাথে এক সন্ধ্যা', 'লেকচার'], ['শীতের রাতে', 'ডকুমেন্টারি'], ['মায়ের দোয়া', 'নাটিকা']];
   S.picks = W.map(([title, category], i) => ({id: id('w'), title, category, url: '', popular: i % 3 !== 2, month: today.slice(0, 7), createdAt: d(-i * 9) + 'T00:00:00Z'}));
