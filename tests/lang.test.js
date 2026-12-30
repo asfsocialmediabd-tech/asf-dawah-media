@@ -16,3 +16,8 @@ test('sentences an admin can change have a first Bangla text', () => {
 test('values keep their places', () => {
   const slots = x => (x.match(/\{\d+\}/g) || []).sort().join(); for (const [k, v] of Object.entries(BN)) assert.equal(slots(v), slots(k), k);
 });
+test('the site opens in Bangla until somebody chooses English', () => {
+  const open = kept => vm.runInNewContext(read('lang.js') + ';Lang.now', {localStorage: {getItem: () => kept}});
+  assert.equal(open(null), 'bn'); assert.equal(open('bn'), 'bn'); assert.equal(open('en'), 'en');
+  assert.equal(vm.runInNewContext(read('lang.js') + ';Lang.now', {localStorage: {getItem() { throw Error('blocked'); }}}), 'bn');
+});

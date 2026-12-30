@@ -30,7 +30,7 @@ function render(enter) {
   if (!enter && pressAt && Date.now() - pressAt < 4000) { redraw = 1; return; } redraw = 0;
   if (document.activeElement?.dataset.tx) { U.late = 1; return; } // somebody is rewriting words on the page
   const {p, id} = page(), spots = !enter && !calm.matches ? where2() : null, app = $('#app'), mine = S.isIn && mineP(p, id), on = mine ? mURL(S.me.id) : PARENT[p] || p, act = document.activeElement, had = act?.id && app.contains(act) && {id: act.id, a: act.type === 'text' || act.tagName === 'TEXTAREA' || act.type === 'search' ? act.selectionStart : null};
-  document.title = `${T(TITLES[p] || 'Team login')} | Dawah Media${CONFIG.demo ? ' sample' : ''}`;
+  document.title = `${T(TITLES[p] || 'Team login')} | ${T('Dawah Media')}${CONFIG.demo ? ' sample' : ''}`;
   const kept = {}; app.querySelectorAll('[data-keep]').forEach(e => kept[e.dataset.keep] = e.scrollLeft);
   const stay = holdSheet(enter);
   const secret = enter ? [] : [...app.querySelectorAll('input[type=password]')].filter(e => e.id && e.value).map(e => [e.id, e.value]); // never kept anywhere, only carried over
